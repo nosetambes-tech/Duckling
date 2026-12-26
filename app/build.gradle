@@ -1,0 +1,19 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'tech.nosetambes.duckling'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'tech.nosetambes.duckling'
+        minSdk 29
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    // El motor debe extraerse al disco para poder ejecutarlo
+    packaging { jniLibs { useLegacyPackaging true } }
+}
