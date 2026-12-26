@@ -12,19 +12,53 @@ const SHAPES = {
 };
 function piece(p) {
   const white = p === p.toUpperCase();
-  const fill = white ? '#fff' : '#1a1f2b', ink = white ? '#1a1f2b' : '#eef1f7';
-  const art = SHAPES[p.toLowerCase()].replace(/class="eye"/g, `fill="${ink}"`).replace(/class="cut"/g, `stroke="${ink}" fill="none"`);
-  return `<svg viewBox="0 0 100 100" fill="${fill}" stroke="${ink}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">${art}<rect x="24" y="78" width="52" height="11" rx="4"/></svg>`;
+  const fill = white ? 'var(--pw)' : 'var(--pb)', ink = white ? 'var(--pwi)' : 'var(--pbi)';
+  const art = SHAPES[p.toLowerCase()].replace(/class="eye"/g, `style="fill:${ink}"`).replace(/class="cut"/g, `style="stroke:${ink};fill:none"`);
+  return `<svg viewBox="0 0 100 100" style="fill:${fill};stroke:${ink}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">${art}<rect x="24" y="78" width="52" height="11" rx="4"/></svg>`;
 }
 
-let history, moves, sel = -1, flipped = false, hint = null, score = '0.00';
-let searches = []; // una entrada por cada "go" pendiente de "bestmove"
+let history, moves, sel = -1, flipped = false, hint = null;
+let evals = []; // evals[n]: análisis de la posición tras n jugadas {cp (blancas), text, best}
+let running = null; // la única búsqueda activa en el motor
 const state = () => history[history.length - 1];
 const human = () => $('side').value;
 const send = c => native && native.send(c);
 
+const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
+const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
+const PREFS = ['theme', 'icon', 'side', 'level', 'time', 'rate'];
+const snapshot = () => ({ history, moves, evals, flipped, side: $('side').value });
 function save() {
-  try { localStorage.setItem('game', JSON.stringify({ history, moves, side: $('side').value, level: $('level').value, time: $('time').value, flipped })); } catch (e) {}
+  write('game', snapshot());
+  write('prefs', Object.fromEntries(PREFS.map(k => [k, $(k).value])));
+}
+
+// Probabilidad de ganar (0-100) para las blancas
+const win = cp => 100 / (1 + Math.exp(-0.00368 * cp));
+function grade(n) { // califica la jugada número n (desde 0)
+  const before = evals[n], after = evals[n + 1];
+  if (!before || !after) return null;
+  const sign = history[n].turn === 'w' ? 1 : -1;
+  const loss = sign * (win(before.cp) - win(after.cp));
+  if (moves[n].uci === before.best) return ['Mejor jugada', '#2fd48a', '★'];
+  if (loss < 2) return ['Excelente', '#2fd48a', '!'];
+  if (loss < 5) return ['Buena', '#8bd34a', '✓'];
+  if (loss < 10) return ['Regular', '#f5c542', '?!'];
+  if (loss < 20) return ['Mala', '#ff9438', '?'];
+  return ['Error grave', '#ff4d5e', '??'];
+}
+
+function renderEval() {
+  const e = evals[moves.length];
+  if (e) { $('eval').textContent = e.text; $('fill').style.width = win(e.cp) + '%'; }
+  else if (!moves.length) { $('eval').textContent = '0.00'; $('fill').style.width = '50%'; }
+  let n = moves.length - 1;
+  while (n >= 0 && history[n].turn !== human()) n--;
+  const on = $('rate').value === '1', g = on && n >= 0 ? grade(n) : null;
+  $('quality').style.display = on ? '' : 'none';
+  $('quality').style.setProperty('--q', g ? g[1] : 'var(--line)');
+  $('q-text').textContent = g ? g[2] + ' ' + g[0] : n >= 0 ? 'Analizando…' : 'Haz tu jugada';
+  $('q-detail').textContent = g ? moves[n].san + (moves[n].uci !== evals[n].best ? ' · mejor era ' + evals[n].bestSan : '') : '';
 }
 
 function render() {
@@ -47,7 +81,7 @@ function render() {
     board.appendChild(d);
   }
   $('msg').textContent = end || (!native ? 'Motor no disponible (vista previa)' : s.turn === human() ? 'Tu turno' : 'Stockfish piensa…');
-  $('eval').textContent = score;
+  renderEval();
   $('moves').textContent = moves.map((m, i) => (i % 2 ? '' : (i / 2 + 1) + '. ') + m.san).join('  ') || 'Aquí aparecerán las jugadas.';
   $('moves').scrollTop = 1e6;
 }
@@ -75,8 +109,7 @@ function choosePromotion(options) {
 }
 
 function cancel() {
-  searches.forEach(q => q.dead = true);
-  if (searches.length) send('stop');
+  if (running && !running.dead) { running.dead = true; send('stop'); }
   hint = null; sel = -1; $('promo').style.display = 'none';
 }
 
@@ -84,64 +117,122 @@ function play(m) {
   cancel();
   moves.push({ from: m.from, to: m.to, san: san(state(), m), uci: uci(m) });
   history.push(apply(state(), m));
-  save(); render();
-  think();
+  save(); render(); pump();
 }
 
-function search(type) {
-  const elo = +$('level').value;
-  send('setoption name UCI_LimitStrength value ' + (elo > 0 && type === 'move'));
-  if (elo > 0 && type === 'move') send('setoption name UCI_Elo value ' + elo);
+function search(type, n) {
+  const elo = type === 'move' ? +$('level').value : 0;
+  send('setoption name UCI_LimitStrength value ' + (elo > 0));
+  if (elo > 0) send('setoption name UCI_Elo value ' + elo);
   // Se envían las jugadas para que el motor detecte repeticiones
-  send('position startpos' + (moves.length ? ' moves ' + moves.map(m => m.uci).join(' ') : ''));
-  searches.push({ type, turn: state().turn, dead: false });
-  send('go movetime ' + $('time').value);
+  send('position startpos' + (n ? ' moves ' + moves.slice(0, n).map(m => m.uci).join(' ') : ''));
+  running = { type, n, dead: false };
+  send('go movetime ' + (type === 'move' ? $('time').value : 700));
 }
 
-function think() {
-  if (native && !result(history) && state().turn !== human()) search('move');
+// Decide qué calcular ahora: primero analizar, luego mover
+function pump() {
+  if (!native || running) return;
+  const n = moves.length, over = result(history);
+  if (over && n && !evals[n]) { // posición final: no hace falta buscar
+    const mate = inCheck(state()) && !legal(state()).length;
+    const cp = !mate ? 0 : state().turn === 'w' ? -10000 : 10000;
+    evals[n] = { cp, text: mate ? 'Mate' : '0.00' };
+    save(); renderEval();
+  }
+  if (n && !evals[n - 1]) return search('analysis', n - 1);
+  if (!evals[n] && !over) return search('analysis', n);
+  if (!over && state().turn !== human()) search('move', n);
 }
 
 window.onEngine = line => {
-  const q = searches[0];
+  const q = running;
   if (!q) return;
-  if (line.startsWith('info') && !q.dead) {
+  if (line.startsWith('info')) {
     const m = line.match(/score (cp|mate) (-?\d+)/);
-    if (!m || /bound/.test(line)) return;
-    const v = +m[2] * (q.turn === 'w' ? 1 : -1);
-    score = m[1] === 'mate' ? 'Mate en ' + Math.abs(v) : (v > 0 ? '+' : '') + (v / 100).toFixed(2);
-    const pct = m[1] === 'mate' ? (v > 0 ? 100 : 0) : 100 / (1 + Math.exp(-v / 250));
-    $('fill').style.width = pct + '%';
-    $('eval').textContent = score;
+    if (q.dead || q.type !== 'analysis' || !m || /bound/.test(line)) return;
+    const v = +m[2] * (history[q.n].turn === 'w' ? 1 : -1);
+    q.score = m[1] === 'mate'
+      ? { cp: v > 0 ? 10000 : -10000, text: 'Mate en ' + Math.abs(v) }
+      : { cp: v, text: (v > 0 ? '+' : '') + (v / 100).toFixed(2) };
   } else if (line.startsWith('bestmove')) {
-    searches.shift();
-    if (q.dead) return;
-    const best = line.split(' ')[1];
-    if (q.type === 'hint') { hint = best; return render(); }
-    const move = legal(state()).find(m => uci(m) === best);
-    if (move) play(move);
+    running = null;
+    if (!q.dead) {
+      const best = line.split(' ')[1];
+      const move = legal(history[q.n]).find(m => uci(m) === best);
+      if (q.type === 'analysis') {
+        evals[q.n] = { ...(q.score || { cp: 0, text: '0.00' }), best, bestSan: move ? san(history[q.n], move) : best };
+        save(); render();
+      } else if (move) return play(move);
+    }
+    pump();
   }
 };
 window.onEngineError = text => { $('msg').textContent = text; };
 
 function newGame() {
   cancel();
-  history = [fromFEN(START)]; moves = []; score = '0.00';
-  $('fill').style.width = '50%';
+  history = [fromFEN(START)]; moves = []; evals = [];
   flipped = human() === 'b';
   send('ucinewgame');
-  save(); render(); think();
+  save(); render(); pump();
 }
 
-$('new').onclick = newGame;
+function applyLook() {
+  document.body.classList.toggle('retro', $('theme').value === 'retro');
+  $('logo').src = 'logo_' + $('icon').value + '.png';
+  native?.setIcon($('icon').value);
+}
+
+function load(game) {
+  cancel();
+  ({ history, moves, evals = [], flipped } = JSON.parse(JSON.stringify(game)));
+  $('side').value = game.side;
+  send('ucinewgame');
+  save(); render(); pump();
+}
+
+function renderGames() {
+  const games = read('games', []), list = $('list');
+  list.innerHTML = games.length ? '' : '<div class="game">Todavía no hay partidas guardadas.</div>';
+  games.forEach((g, i) => {
+    const row = document.createElement('div');
+    row.className = 'game';
+    row.innerHTML = '<span></span><button>Abrir</button><button>Borrar</button>';
+    row.children[0].textContent = g.name;
+    row.children[1].onclick = () => { load(g); $('games').classList.remove('on'); };
+    row.children[2].onclick = () => {
+      if (!confirm('¿Borrar esta partida?')) return;
+      games.splice(i, 1); write('games', games); renderGames();
+    };
+    list.appendChild(row);
+  });
+}
+
+$('new').onclick = () => { if (!moves.length || confirm('¿Empezar otra partida? La actual se pierde si no la guardaste.')) newGame(); };
+$('save').onclick = () => {
+  const name = new Date().toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' }) + ' · ' + moves.length + ' jugadas';
+  const ok = write('games', [{ name, ...snapshot() }, ...read('games', [])]);
+  $('msg').textContent = ok ? 'Partida guardada' : 'No se pudo guardar';
+};
+$('open-settings').onclick = () => $('settings').classList.add('on');
+$('open-games').onclick = () => { renderGames(); $('games').classList.add('on'); };
+document.querySelectorAll('.close').forEach(b => b.onclick = () => b.closest('.panel').classList.remove('on'));
 $('side').onchange = newGame;
 $('level').onchange = $('time').onchange = save;
+$('rate').onchange = () => { save(); render(); };
+$('theme').onchange = $('icon').onchange = () => { applyLook(); save(); };
 $('flip').onclick = () => { flipped = !flipped; save(); render(); };
-$('hint').onclick = () => { if (native && !searches.length && !result(history) && state().turn === human()) search('hint'); };
+$('hint').onclick = () => {
+  if (result(history) || state().turn !== human()) return;
+  const e = evals[moves.length];
+  if (e) { hint = e.best; render(); } else $('msg').textContent = 'Analizando, intenta en un segundo…';
+};
 $('undo').onclick = () => {
   cancel();
   do { if (!moves.length) break; moves.pop(); history.pop(); } while (state().turn !== human());
-  save(); render(); think();
+  evals.length = Math.min(evals.length, moves.length + 1);
+  save(); render(); pump();
 };
 $('copy').onclick = () => {
   const fen = toFEN(state());
@@ -150,10 +241,8 @@ $('copy').onclick = () => {
 
 send('setoption name Threads value ' + Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)));
 send('setoption name Hash value 64');
-let saved = null;
-try { saved = JSON.parse(localStorage.getItem('game')); } catch (e) {}
-if (saved && saved.history) {
-  ({ history, moves, flipped } = saved);
-  for (const k of ['side', 'level', 'time']) $(k).value = saved[k];
-  render(); think();
-} else newGame();
+const prefs = read('prefs', {});
+for (const k of PREFS) if (prefs[k] !== undefined) $(k).value = prefs[k];
+applyLook();
+const saved = read('game', null);
+if (saved?.history) load({ ...saved, side: saved.side || $('side').value }); else newGame();

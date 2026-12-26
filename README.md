@@ -2,6 +2,8 @@
 
 App de ajedrez para Android (10 o superior, arm64) con el motor Stockfish 19.
 
+Incluye análisis de jugadas, partidas guardadas, estilos Original y Retro y dos logos.
+
 ## Descargar el APK
 1. Abre la pestaña **Actions** del repositorio.
 2. Entra en la última ejecución de **Compilar APK**.

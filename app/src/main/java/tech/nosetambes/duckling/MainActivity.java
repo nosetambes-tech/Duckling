@@ -3,9 +3,12 @@ package tech.nosetambes.duckling;
 import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.ComponentName;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
 import android.webkit.WebView;
 
 import org.json.JSONObject;
@@ -20,6 +23,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private Process engine;
     private OutputStream input;
+    private volatile String wantedIcon;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -30,6 +34,7 @@ public class MainActivity extends Activity {
         web.setBackgroundColor(Color.parseColor("#0e1117"));
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
+        web.setWebChromeClient(new WebChromeClient()); // necesario para confirm()
         String error = startEngine();
         if (error == null) web.addJavascriptInterface(new Bridge(), "Engine");
         setContentView(web);
@@ -83,10 +88,30 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void setIcon(String name) {
+            wantedIcon = name;
+        }
+
+        @JavascriptInterface
         public void copy(String text) {
             ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
             cm.setPrimaryClip(ClipData.newPlainText("FEN", text));
         }
+    }
+
+    // El icono se cambia al salir, para que Android no cierre la partida en pantalla
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (wantedIcon == null) return;
+        boolean retro = wantedIcon.equals("retro");
+        setAlias(retro ? "LogoRetro" : "LogoClasico", PackageManager.COMPONENT_ENABLED_STATE_ENABLED);
+        setAlias(retro ? "LogoClasico" : "LogoRetro", PackageManager.COMPONENT_ENABLED_STATE_DISABLED);
+    }
+
+    private void setAlias(String alias, int enabled) {
+        getPackageManager().setComponentEnabledSetting(
+                new ComponentName(this, getPackageName() + "." + alias), enabled, PackageManager.DONT_KILL_APP);
     }
 
     @Override
