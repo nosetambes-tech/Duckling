@@ -4,96 +4,64 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <title>Duckling Chess</title>
-<style>
-:root{--bg:#0e1117;--card:#181d27;--line:#262d3b;--text:#eef1f7;--mute:#8a93a6;--accent:#f5b942;--light:#d9dee8;--dark:#62718f;--pw:#fff;--pb:#1a1f2b;--pwi:#1a1f2b;--pbi:#eef1f7}
-*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none}
-body{background:radial-gradient(circle at 50% -10%,#232b3d,var(--bg) 60%);min-height:100vh;color:var(--text);font-family:system-ui,sans-serif}
-main{max-width:480px;margin:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
-header{display:flex;justify-content:space-between;align-items:center}
-h1{font-size:20px}h1 span{color:var(--accent)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
-#status{display:flex;justify-content:space-between;gap:8px;font-weight:600}
-#eval{color:var(--accent);font-variant-numeric:tabular-nums;white-space:nowrap}
-#bar{height:8px;border-radius:8px;background:#303747;overflow:hidden}
-#fill{height:100%;width:50%;background:var(--light);transition:width .4s}
-#board{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);aspect-ratio:1;border-radius:12px;overflow:hidden;box-shadow:0 14px 40px #0009}
-.sq{position:relative;background:var(--light);min-width:0;min-height:0}
-.sq.d{background:var(--dark)}
-.sq.last{box-shadow:inset 0 0 0 100px #f5b94255}
-.sq.sel{box-shadow:inset 0 0 0 100px #f5b942aa}
-.sq.check{background:radial-gradient(circle,#ff4d5e,#ff4d5e00 75%),var(--dark)}
-.sq.hint{box-shadow:inset 0 0 0 4px #2fd48a}
-.sq svg{position:absolute;inset:4%;width:92%;height:92%}
-.sq.to::after{content:'';position:absolute;inset:36%;border-radius:50%;background:#0e111766}
-.sq.to.cap::after{inset:4%;background:none;border:4px solid #0e111766}
-.sq small{position:absolute;font-size:9px;font-weight:700;color:#3a455e;left:2px;bottom:1px}
-.sq.d small{color:#e8ebf2}
-.row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-button,select{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:11px 6px;font:600 13px system-ui}
-button:active{background:var(--line)}
-button.main{background:var(--accent);color:#1b1404;border-color:var(--accent)}
-label{font-size:11px;color:var(--mute);display:flex;flex-direction:column;gap:4px}
-#moves{font-size:13px;color:var(--mute);line-height:1.7;max-height:96px;overflow-y:auto}
-#promo{position:fixed;inset:0;background:#000b;display:none;align-items:center;justify-content:center;gap:10px}
-#promo button{width:70px;height:70px}
-#promo svg{width:100%;height:100%}
-h1{display:flex;align-items:center;gap:8px}
-#logo{width:38px;height:38px}
-#quality{display:flex;justify-content:space-between;align-items:center;gap:8px;border-left:8px solid var(--q,var(--line))}
-#quality b{color:var(--q,var(--text))}
-#q-detail{font-size:12px;color:var(--mute);text-align:right}
-.panel{position:fixed;inset:0;background:#000b;display:none;overflow-y:auto;padding:14px}
-.panel.on{display:block}
-.panel>.card{max-width:452px;margin:auto;display:flex;flex-direction:column;gap:12px}
-.panel small{color:var(--mute);font-size:11px;margin-top:-8px}
-.game{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;margin-bottom:8px;font-size:13px}
-/* Estilo retro: verdes, trama de puntos y bordes duros */
-body.retro{--bg:#122b0d;--card:#e6efa6;--line:#122b0d;--text:#122b0d;--mute:#2c5420;--accent:#8fb552;--light:#dce89a;--dark:#4f7c2c;--pw:#eef5b8;--pb:#1f4216;--pwi:#122b0d;--pbi:#eef5b8;
-  background:radial-gradient(#2c5420 22%,transparent 24%) 0 0/8px 8px,var(--bg);font-family:monospace}
-body.retro h1{color:#e6efa6}
-body.retro .card,body.retro button,body.retro select{border:3px solid var(--line);border-radius:6px;font-family:monospace;box-shadow:inset 0 0 0 2px #8fb552}
-body.retro #quality{border-left:10px solid var(--q,var(--line))}
-body.retro #quality b{color:var(--text)}
-body.retro #eval{color:var(--text)}
-body.retro #board{border:4px solid #e6efa6;border-radius:6px}
-body.retro .sq{background-image:radial-gradient(#122b0d33 25%,transparent 27%);background-size:5px 5px}
-body.retro .sq.check{background-color:#122b0d}
-body.retro #bar{background:#2c5420;border:2px solid #e6efa6}
-body.retro #fill{background:#e6efa6}
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main>
-  <header><h1><img id="logo" src="logo_clasico.png" alt="">Duckling <span>Chess</span></h1><button id="open-settings">Ajustes</button></header>
-  <div class="card" id="quality"><b id="q-text">Haz tu jugada</b><span id="q-detail"></span></div>
-  <div class="card" id="status"><span id="msg"></span><span id="eval">0.00</span></div>
-  <div id="bar"><div id="fill"></div></div>
-  <div id="board"></div>
-  <div class="row">
-    <button id="undo">Deshacer</button><button id="hint">Pista</button><button id="flip">Girar</button>
-  </div>
-  <div class="row">
-    <button id="new" class="main">Nueva</button><button id="save">Guardar</button><button id="open-games">Partidas</button>
-  </div>
-  <div class="card" id="moves"></div>
+  <header class="top"><button class="ico" id="open-new" aria-label="Nueva partida">←</button><h1><img id="logo" src="logo_clasico.png" alt="">Duckling Chess</h1><button class="ico" id="open-settings" aria-label="Ajustes">⚙</button></header>
+  <div id="strip"></div>
+  <div id="bar"><div id="fill"></div><span id="eval">0.00</span></div>
+  <div id="comment"><span id="c-left"></span><span id="c-right"></span></div>
+  <div id="line"></div>
+  <div class="player"><div id="avatar"></div><div><b id="rival">Máximo</b> <span id="elo">3200</span><div id="msg"></div></div><time id="clock-top"></time></div>
+  <div id="boardwrap"><div id="board"></div><svg id="arrows" viewBox="0 0 800 800"></svg></div>
+  <div class="player mine"><div id="draw-tools"><button id="draw">✎ Flechas</button><button id="clear">Borrar</button><button id="flip">Girar</button></div><time id="clock-bottom"></time></div>
+  <div id="nav"><button id="prev">‹</button><span id="current"></span><button id="next">›</button></div>
+  <footer>
+    <button id="open-options"><i>☰</i>Opciones</button><button id="resign"><i>⚑</i>Rendirse</button>
+    <button id="hint"><i>✦</i>Pista</button><button id="undo"><i>↶</i>Deshacer</button>
+  </footer>
 </main>
-<div class="panel" id="settings"><div class="card">
-  <h2>Ajustes</h2>
-  <label>Estilo<select id="theme"><option value="original">Original</option><option value="retro">Retro</option></select></label>
-  <label>Logo de la app<select id="icon"><option value="clasico">Clásico (dorado)</option><option value="retro">Retro (verde)</option></select></label>
-  <small>El icono del teléfono cambia al salir de la app.</small>
-  <label>Juegas con (empieza partida nueva)<select id="side"><option value="w">Blancas</option><option value="b">Negras</option></select></label>
-  <label>Nivel<select id="level"><option value="0">Máximo</option><option value="2500">2500 Elo</option><option value="2000">2000 Elo</option><option value="1600">1600 Elo</option><option value="1320">1320 Elo</option></select></label>
-  <label>Tiempo por jugada<select id="time"><option value="500">0,5 s</option><option value="1500" selected>1,5 s</option><option value="5000">5 s</option><option value="15000">15 s</option></select></label>
-  <label>Calificar jugadas<select id="rate"><option value="1">Sí</option><option value="0">No</option></select></label>
-  <button id="copy">Copiar posición (FEN)</button>
-  <button class="main close">Listo</button>
-</div></div>
-<div class="panel" id="games"><div class="card">
-  <h2>Partidas guardadas</h2>
+
+<div class="screen" id="new-screen">
+  <header class="top"><button class="ico back">←</button><h2>Nueva partida</h2><span></span></header>
+  <button class="wide" id="open-time">⏱ <span id="time-label">10 min</span> ⌄</button>
+  <button class="wide green" id="start">Empezar partida</button>
+  <button class="wide" data-mode="cpu">🖥 Contra el ordenador</button>
+  <button class="wide" data-mode="two">👥 Jugar en persona</button>
+  <label class="field">Juegas con<select id="side"><option value="w">Blancas</option><option value="b">Negras</option></select></label>
+  <button class="wide" id="open-games">📂 Partidas guardadas</button>
+</div>
+
+<div class="screen" id="time-screen">
+  <header class="top"><button class="ico back">←</button><h2>Tiempo</h2><span></span></header>
+  <div id="controls"></div>
+</div>
+
+<div class="screen" id="settings">
+  <header class="top"><button class="ico back">←</button><h2>Ajustes</h2><span></span></header>
+  <div class="slider"><span id="level-name">Máximo</span><span id="level-num">3200</span></div>
+  <input type="range" id="level" min="1300" max="3200" step="100" value="3200">
+  <div id="switches"></div>
+  <label class="field">Tiempo que piensa el ordenador<select id="think"><option value="500">0,5 s</option><option value="1500" selected>1,5 s</option><option value="5000">5 s</option><option value="15000">15 s</option></select></label>
+  <label class="field">Estilo<select id="theme"><option value="original">Original</option><option value="retro">Retro</option></select></label>
+  <label class="field">Logo de la app (el icono cambia al salir)<select id="icon"><option value="clasico">Clásico (dorado)</option><option value="retro">Retro (verde)</option></select></label>
+  <button class="wide green" id="apply">Guardar</button>
+</div>
+
+<div class="screen" id="options">
+  <header class="top"><button class="ico back">←</button><h2>Opciones</h2><span></span></header>
+  <button class="wide" id="o-new">Nueva partida</button>
+  <button class="wide" id="save">Guardar partida</button>
+  <button class="wide" id="o-games">Partidas guardadas</button>
+  <button class="wide" id="copy">Copiar posición (FEN)</button>
+</div>
+
+<div class="screen" id="games">
+  <header class="top"><button class="ico back">←</button><h2>Partidas guardadas</h2><span></span></header>
   <div id="list"></div>
-  <button class="main close">Cerrar</button>
-</div></div>
+</div>
+
 <div id="promo"></div>
 <script src="chess.js"></script>
 <script src="app.js"></script>

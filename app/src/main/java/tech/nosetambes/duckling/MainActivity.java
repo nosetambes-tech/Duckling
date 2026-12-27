@@ -28,10 +28,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().setStatusBarColor(Color.parseColor("#0e1117"));
-        getWindow().setNavigationBarColor(Color.parseColor("#0e1117"));
+        getWindow().setStatusBarColor(Color.parseColor("#262421"));
+        getWindow().setNavigationBarColor(Color.parseColor("#262421"));
         web = new WebView(this);
-        web.setBackgroundColor(Color.parseColor("#0e1117"));
+        web.setBackgroundColor(Color.parseColor("#262421"));
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
         web.setWebChromeClient(new WebChromeClient()); // necesario para confirm()
@@ -112,6 +112,14 @@ public class MainActivity extends Activity {
     private void setAlias(String alias, int enabled) {
         getPackageManager().setComponentEnabledSetting(
                 new ComponentName(this, getPackageName() + "." + alias), enabled, PackageManager.DONT_KILL_APP);
+    }
+
+    // Atrás cierra la pantalla abierta antes de salir de la app
+    @Override
+    public void onBackPressed() {
+        web.evaluateJavascript("window.onBack && window.onBack()", handled -> {
+            if (!"true".equals(handled)) finish();
+        });
     }
 
     @Override

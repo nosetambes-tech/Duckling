@@ -17,132 +17,195 @@ function piece(p) {
   return `<svg viewBox="0 0 100 100" style="fill:${fill};stroke:${ink}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">${art}<rect x="24" y="78" width="52" height="11" rx="4"/></svg>`;
 }
 
-let history, moves, sel = -1, flipped = false, hint = null;
-let evals = []; // evals[n]: análisis de la posición tras n jugadas {cp (blancas), text, best}
-let running = null; // la única búsqueda activa en el motor
-const state = () => history[history.length - 1];
-const human = () => $('side').value;
-const send = c => native && native.send(c);
-
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
-const PREFS = ['theme', 'icon', 'side', 'level', 'time', 'rate'];
-const snapshot = () => ({ history, moves, evals, flipped, side: $('side').value });
-function save() {
-  write('game', snapshot());
-  write('prefs', Object.fromEntries(PREFS.map(k => [k, $(k).value])));
-}
 
-// Probabilidad de ganar (0-100) para las blancas
+const SWITCHES = { evalbar: 'Barra de evaluación', comments: 'Comentarios de movimientos', computer: 'Ordenador (mejor línea)', hints: 'Pistas', suggest: 'Flechas de sugerencias', threats: 'Flechas de amenazas', takeback: 'Retroceso de jugadas' };
+const CONTROLS = { '🚀 Bala': ['1+0', '1+1', '2+1'], '⚡ Blitz': ['3+0', '3+2', '5+0'], '⏱ Rápida': ['10+0', '10+5', '15+10'], '∞ Sin reloj': ['0+0'] };
+const tcName = tc => { const [m, i] = tc.split('+').map(Number); return !m ? 'Sin reloj' : i ? m + ' + ' + i : m + ' min'; };
+
+let settings = { level: 3200, think: '1500', theme: 'original', icon: 'clasico', side: 'w', mode: 'cpu', tc: '10+0',
+  evalbar: true, comments: true, computer: false, hints: true, suggest: false, threats: false, takeback: true, ...read('settings', {}) };
+let game, evals, running = null, sel = -1, view = null, hint = null, flipped = false;
+let drawing = false, dragFrom = -1, tickAt = Date.now();
+
+const ply = () => view ?? game.moves.length;
+const state = () => game.history[ply()];
+const live = () => game.history[game.history.length - 1];
+const over = () => game.ended || result(game.history);
+const myTurn = () => game.mode === 'two' || live().turn === game.side;
+
+function freshGame() {
+  const [min, inc] = settings.tc.split('+').map(Number);
+  return { history: [fromFEN(START)], moves: [], side: settings.side, mode: settings.mode, ended: null,
+    clock: min ? { w: min * 60000, b: min * 60000, inc: inc * 1000 } : null, arrows: [] };
+}
+const snapshot = () => ({ ...game, evals, flipped });
+const save = () => write('game', snapshot());
+
+// ---------- Calificación de jugadas ----------
 const win = cp => 100 / (1 + Math.exp(-0.00368 * cp));
-function grade(n) { // califica la jugada número n (desde 0)
+function grade(n) {
   const before = evals[n], after = evals[n + 1];
   if (!before || !after) return null;
-  const sign = history[n].turn === 'w' ? 1 : -1;
+  const sign = game.history[n].turn === 'w' ? 1 : -1;
   const loss = sign * (win(before.cp) - win(after.cp));
-  if (moves[n].uci === before.best) return ['Mejor jugada', '#2fd48a', '★'];
-  if (loss < 2) return ['Excelente', '#2fd48a', '!'];
-  if (loss < 5) return ['Buena', '#8bd34a', '✓'];
-  if (loss < 10) return ['Regular', '#f5c542', '?!'];
-  if (loss < 20) return ['Mala', '#ff9438', '?'];
-  return ['Error grave', '#ff4d5e', '??'];
+  if (game.moves[n].uci === before.best) return ['Mejor', '#81b64c'];
+  if (loss < 2) return ['Excelente', '#81b64c'];
+  if (loss < 5) return ['Buena', '#95b776'];
+  if (loss < 10) return ['Regular', '#f7c631'];
+  if (loss < 20) return ['Mala', '#ffa459'];
+  return ['Error grave', '#fa412d'];
+}
+// Última jugada del usuario hasta la posición visible
+function judged() {
+  let n = ply() - 1;
+  while (n >= 0 && game.mode === 'cpu' && game.history[n].turn !== game.side) n--;
+  return n;
 }
 
-function renderEval() {
-  const e = evals[moves.length];
-  if (e) { $('eval').textContent = e.text; $('fill').style.width = win(e.cp) + '%'; }
-  else if (!moves.length) { $('eval').textContent = '0.00'; $('fill').style.width = '50%'; }
-  let n = moves.length - 1;
-  while (n >= 0 && history[n].turn !== human()) n--;
-  const on = $('rate').value === '1', g = on && n >= 0 ? grade(n) : null;
-  $('quality').style.display = on ? '' : 'none';
-  $('quality').style.setProperty('--q', g ? g[1] : 'var(--line)');
-  $('q-text').textContent = g ? g[2] + ' ' + g[0] : n >= 0 ? 'Analizando…' : 'Haz tu jugada';
-  $('q-detail').textContent = g ? moves[n].san + (moves[n].uci !== evals[n].best ? ' · mejor era ' + evals[n].bestSan : '') : '';
+// ---------- Flechas ----------
+const squareOf = name => (8 - +name[1]) * 8 + 'abcdefgh'.indexOf(name[0]);
+const center = i => { const n = flipped ? 63 - i : i; return [(n % 8) * 100 + 50, (n >> 3) * 100 + 50]; };
+function arrow(from, to, color) {
+  const a = center(from), b = center(to), dx = Math.abs(b[0] - a[0]), dy = Math.abs(b[1] - a[1]);
+  const pts = [a];
+  if (dx && dy && Math.max(dx, dy) === 200 && Math.min(dx, dy) === 100) pts.push(dx > dy ? [b[0], a[1]] : [a[0], b[1]]); // caballo en L
+  pts.push(b);
+  const p = pts[pts.length - 2], len = Math.hypot(b[0] - p[0], b[1] - p[1]), ux = (b[0] - p[0]) / len, uy = (b[1] - p[1]) / len;
+  const base = [b[0] - ux * 40, b[1] - uy * 40];
+  const line = [...pts.slice(0, -1), base].map(q => q.join(',')).join(' ');
+  return `<g opacity=".8"><polyline points="${line}" fill="none" stroke="${color}" stroke-width="22"/><polygon points="${b} ${base[0] - uy * 34},${base[1] + ux * 34} ${base[0] + uy * 34},${base[1] - ux * 34}" fill="${color}"/></g>`;
+}
+const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
+// Capturas del rival que ganan material: pieza sin defensa o de mayor valor
+function threats(s) {
+  const us = game.mode === 'cpu' ? game.side : s.turn;
+  const them = { ...s, turn: us === 'w' ? 'b' : 'w', ep: -1 };
+  return legal(them).filter(m => {
+    const target = s.b[m.to];
+    if (!target || target.toLowerCase() === 'k') return false;
+    const defended = legal(apply(them, m)).some(r => r.to === m.to);
+    return !defended || VALUE[target.toLowerCase()] > VALUE[s.b[m.from].toLowerCase()];
+  });
+}
+function renderArrows() {
+  const s = state(), e = evals[ply()];
+  let out = '';
+  if (settings.threats) out += threats(s).map(m => arrow(m.from, m.to, '#d9362b')).join('');
+  const best = hint || (settings.suggest && !over() && (game.mode === 'two' || s.turn === game.side) ? e?.best : null);
+  if (best && best.length > 3) out += arrow(squareOf(best), squareOf(best.slice(2)), '#8fce3c');
+  out += game.arrows.map(([f, t]) => arrow(f, t, '#f2a33a')).join('');
+  $('arrows').innerHTML = out;
 }
 
-function render() {
-  const s = state(), board = $('board'), end = result(history);
+// ---------- Pantalla ----------
+function renderBoard() {
+  const s = state(), board = $('board'), last = game.moves[ply() - 1];
   const targets = sel < 0 ? [] : legal(s).filter(m => m.from === sel).map(m => m.to);
-  const last = moves[moves.length - 1];
   board.innerHTML = '';
   for (let n = 0; n < 64; n++) {
     const i = flipped ? 63 - n : n, d = document.createElement('div');
     d.className = 'sq' + (((i % 8) + (i >> 3)) % 2 ? ' d' : '');
     if (last && (last.from === i || last.to === i)) d.classList.add('last');
-    if (sel === i) d.classList.add('sel');
-    if (hint && (hint.slice(0, 2) === sqName(i) || hint.slice(2, 4) === sqName(i))) d.classList.add('hint');
+    if (sel === i || dragFrom === i && drawing) d.classList.add('sel');
     if (targets.includes(i)) d.classList.add('to', ...(s.b[i] ? ['cap'] : []));
     if (s.b[i] === (s.turn === 'w' ? 'K' : 'k') && inCheck(s)) d.classList.add('check');
     if (s.b[i]) d.innerHTML = piece(s.b[i]);
-    if (n % 8 === 0) d.insertAdjacentHTML('beforeend', `<small style="top:1px">${sqName(i)[1]}</small>`);
+    if (n % 8 === 0) d.insertAdjacentHTML('beforeend', `<small style="bottom:auto;top:1px">${sqName(i)[1]}</small>`);
     if (n >= 56) d.insertAdjacentHTML('beforeend', `<small style="left:auto;right:2px">${sqName(i)[0]}</small>`);
-    d.onclick = () => tap(i);
     board.appendChild(d);
   }
-  $('msg').textContent = end || (!native ? 'Motor no disponible (vista previa)' : s.turn === human() ? 'Tu turno' : 'Stockfish piensa…');
-  renderEval();
-  $('moves').textContent = moves.map((m, i) => (i % 2 ? '' : (i / 2 + 1) + '. ') + m.san).join('  ') || 'Aquí aparecerán las jugadas.';
-  $('moves').scrollTop = 1e6;
 }
 
-function tap(i) {
-  const s = state();
-  if (result(history) || (native && s.turn !== human())) return;
-  const options = sel < 0 ? [] : legal(s).filter(m => m.from === sel && m.to === i);
-  if (options.length > 1) return choosePromotion(options);
-  if (options.length) return play(options[0]);
-  sel = colorOf(s.b[i]) === s.turn ? i : -1;
-  render();
+function renderInfo() {
+  const n = ply(), e = evals[n];
+  $('bar').style.display = settings.evalbar ? '' : 'none';
+  $('eval').textContent = e ? e.text : n ? '…' : '0.00';
+  if (e || !n) $('fill').style.width = (e ? win(e.cp) : 50) + '%';
+  const j = judged(), g = settings.comments && j >= 0 ? grade(j) : null;
+  $('c-left').innerHTML = !settings.comments || j < 0 ? '' : `${Math.floor(j / 2) + 1}. ${game.moves[j].san} <b style="color:${g ? g[1] : 'inherit'}">${g ? g[0] : 'Analizando…'}</b>`;
+  $('c-right').innerHTML = g && game.moves[j].uci !== evals[j].best ? `${evals[j].bestSan} era <b style="color:#81b64c">Mejor</b>` : '';
+  $('line').textContent = settings.computer && e?.pv ? 'Línea: ' + e.pv : '';
+  $('msg').textContent = !native ? 'Motor no disponible (vista previa)' : over() || (view !== null ? 'Revisando jugadas'
+    : game.mode === 'two' ? (live().turn === 'w' ? 'Juegan las blancas' : 'Juegan las negras') : myTurn() ? 'Tu turno' : 'Pensando…');
+  const max = settings.level >= 3200;
+  $('rival').textContent = game.mode === 'two' ? 'En persona' : max ? 'Máximo' : 'Ordenador';
+  $('elo').textContent = game.mode === 'two' ? '2 jugadores' : settings.level;
+  $('hint').disabled = !settings.hints;
+  $('undo').disabled = !settings.takeback || !game.moves.length;
+  $('resign').disabled = !!over() || !game.moves.length;
+  $('current').textContent = n ? Math.ceil(n / 2) + (n % 2 ? '. ' : '… ') + game.moves[n - 1].san : 'Inicio';
+  const strip = $('strip');
+  strip.innerHTML = game.moves.map((m, i) => (i % 2 ? '' : `<em>${i / 2 + 1}.</em>`) + `<span data-n="${i + 1}" class="${i + 1 === n ? 'on' : ''}">${m.san}</span>`).join('');
+  strip.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
 
-function choosePromotion(options) {
-  const box = $('promo');
-  box.innerHTML = '';
-  box.style.display = 'flex';
-  for (const m of options) {
-    const b = document.createElement('button');
-    b.innerHTML = piece(state().turn === 'w' ? m.promo.toUpperCase() : m.promo);
-    b.onclick = () => { box.style.display = 'none'; play(m); };
-    box.appendChild(b);
+function renderClocks() {
+  const fmt = ms => { const t = Math.ceil(ms / 1000); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+  const bottom = flipped ? 'b' : 'w', top = flipped ? 'w' : 'b';
+  for (const [id, c] of [['clock-bottom', bottom], ['clock-top', top]]) {
+    $(id).textContent = game.clock ? fmt(game.clock[c]) : '';
+    $(id).classList.toggle('on', !over() && game.moves.length > 0 && live().turn === c);
   }
 }
 
+function render() { renderBoard(); renderArrows(); renderInfo(); renderClocks(); }
+
+// El reloj corre desde la primera jugada
+setInterval(() => {
+  const now = Date.now(), delta = now - tickAt;
+  tickAt = now;
+  if (!game.clock || !game.moves.length || over() || document.hidden) return;
+  const c = live().turn;
+  game.clock[c] = Math.max(0, game.clock[c] - delta);
+  if (!game.clock[c]) { game.ended = 'Se acabó el tiempo: ganan las ' + (c === 'w' ? 'negras' : 'blancas'); cancel(); render(); }
+  renderClocks();
+  save();
+}, 200);
+document.addEventListener('visibilitychange', () => { tickAt = Date.now(); });
+
+// ---------- Jugadas y motor (una búsqueda a la vez) ----------
 function cancel() {
   if (running && !running.dead) { running.dead = true; send('stop'); }
   hint = null; sel = -1; $('promo').style.display = 'none';
 }
+const send = c => native && native.send(c);
 
 function play(m) {
   cancel();
-  moves.push({ from: m.from, to: m.to, san: san(state(), m), uci: uci(m) });
-  history.push(apply(state(), m));
+  const s = live();
+  if (game.clock && game.moves.length) game.clock[s.turn] += game.clock.inc;
+  tickAt = Date.now();
+  game.moves.push({ from: m.from, to: m.to, san: san(s, m), uci: uci(m) });
+  game.history.push(apply(s, m));
+  game.arrows = [];
+  view = null;
   save(); render(); pump();
 }
 
 function search(type, n) {
-  const elo = type === 'move' ? +$('level').value : 0;
+  const elo = type === 'move' && settings.level < 3200 ? Math.max(1320, settings.level) : 0;
   send('setoption name UCI_LimitStrength value ' + (elo > 0));
-  if (elo > 0) send('setoption name UCI_Elo value ' + elo);
-  // Se envían las jugadas para que el motor detecte repeticiones
-  send('position startpos' + (n ? ' moves ' + moves.slice(0, n).map(m => m.uci).join(' ') : ''));
+  if (elo) send('setoption name UCI_Elo value ' + elo);
+  send('position startpos' + (n ? ' moves ' + game.moves.slice(0, n).map(m => m.uci).join(' ') : ''));
   running = { type, n, dead: false };
-  send('go movetime ' + (type === 'move' ? $('time').value : 700));
+  const left = game.clock ? game.clock[live().turn] : Infinity;
+  const time = type === 'move' ? Math.min(+settings.think, left / 30) : Math.min(700, left / 100);
+  send('go movetime ' + Math.max(50, Math.round(time)));
 }
 
-// Decide qué calcular ahora: primero analizar, luego mover
 function pump() {
   if (!native || running) return;
-  const n = moves.length, over = result(history);
-  if (over && n && !evals[n]) { // posición final: no hace falta buscar
-    const mate = inCheck(state()) && !legal(state()).length;
-    const cp = !mate ? 0 : state().turn === 'w' ? -10000 : 10000;
-    evals[n] = { cp, text: mate ? 'Mate' : '0.00' };
-    save(); renderEval();
+  const n = game.moves.length, end = over();
+  if (end && n && !evals[n] && result(game.history)) {
+    const mate = inCheck(live()) && !legal(live()).length;
+    evals[n] = { cp: !mate ? 0 : live().turn === 'w' ? -10000 : 10000, text: mate ? 'Mate' : '0.00' };
+    save(); render();
   }
   if (n && !evals[n - 1]) return search('analysis', n - 1);
-  if (!evals[n] && !over) return search('analysis', n);
-  if (!over && state().turn !== human()) search('move', n);
+  if (!evals[n] && !result(game.history)) return search('analysis', n);
+  if (!end && game.mode === 'cpu' && live().turn !== game.side) search('move', n);
 }
 
 window.onEngine = line => {
@@ -151,56 +214,110 @@ window.onEngine = line => {
   if (line.startsWith('info')) {
     const m = line.match(/score (cp|mate) (-?\d+)/);
     if (q.dead || q.type !== 'analysis' || !m || /bound/.test(line)) return;
-    const v = +m[2] * (history[q.n].turn === 'w' ? 1 : -1);
-    q.score = m[1] === 'mate'
-      ? { cp: v > 0 ? 10000 : -10000, text: 'Mate en ' + Math.abs(v) }
+    const v = +m[2] * (game.history[q.n].turn === 'w' ? 1 : -1);
+    q.score = m[1] === 'mate' ? { cp: v > 0 ? 10000 : -10000, text: 'Mate en ' + Math.abs(v) }
       : { cp: v, text: (v > 0 ? '+' : '') + (v / 100).toFixed(2) };
+    q.pv = line.split(' pv ')[1] || q.pv;
   } else if (line.startsWith('bestmove')) {
     running = null;
     if (!q.dead) {
       const best = line.split(' ')[1];
-      const move = legal(history[q.n]).find(m => uci(m) === best);
+      let s = game.history[q.n];
+      const move = legal(s).find(m => uci(m) === best);
       if (q.type === 'analysis') {
-        evals[q.n] = { ...(q.score || { cp: 0, text: '0.00' }), best, bestSan: move ? san(history[q.n], move) : best };
-        save(); render();
-      } else if (move) return play(move);
+        const pv = [];
+        for (const u of (q.pv || '').split(' ').slice(0, 5)) {
+          const m = legal(s).find(x => uci(x) === u);
+          if (!m) break;
+          pv.push(san(s, m)); s = apply(s, m);
+        }
+        evals[q.n] = { ...(q.score || { cp: 0, text: '0.00' }), best, pv: pv.join(' '), bestSan: move ? san(game.history[q.n], move) : best };
+        save(); renderArrows(); renderInfo();
+      } else if (move && !over()) return play(move);
     }
     pump();
   }
 };
 window.onEngineError = text => { $('msg').textContent = text; };
 
+// ---------- Toques en el tablero ----------
+function squareAt(e) {
+  const r = $('board').getBoundingClientRect();
+  const f = Math.floor((e.clientX - r.left) / r.width * 8), k = Math.floor((e.clientY - r.top) / r.height * 8);
+  if (f < 0 || f > 7 || k < 0 || k > 7) return -1;
+  return flipped ? 63 - (k * 8 + f) : k * 8 + f;
+}
+function toggleArrow(from, to) {
+  const i = game.arrows.findIndex(([f, t]) => f === from && t === to);
+  if (i < 0) game.arrows.push([from, to]); else game.arrows.splice(i, 1);
+  save();
+}
+$('boardwrap').onpointerdown = e => {
+  if (!drawing) return;
+  const i = squareAt(e);
+  if (i < 0) return;
+  e.target.setPointerCapture?.(e.pointerId);
+  if (dragFrom >= 0 && dragFrom !== i) { toggleArrow(dragFrom, i); dragFrom = -1; } else dragFrom = i;
+  renderBoard(); renderArrows();
+};
+$('boardwrap').onpointerup = e => {
+  const i = squareAt(e);
+  if (i < 0) return;
+  if (drawing) {
+    if (dragFrom >= 0 && dragFrom !== i) { toggleArrow(dragFrom, i); dragFrom = -1; renderBoard(); renderArrows(); }
+    return;
+  }
+  tap(i);
+};
+function tap(i) {
+  if (view !== null || over() || (native && !myTurn())) return;
+  const s = live();
+  const options = sel < 0 ? [] : legal(s).filter(m => m.from === sel && m.to === i);
+  if (options.length > 1) return choosePromotion(options);
+  if (options.length) return play(options[0]);
+  sel = colorOf(s.b[i]) === s.turn ? i : -1;
+  renderBoard();
+}
+function choosePromotion(options) {
+  const box = $('promo');
+  box.innerHTML = '';
+  box.style.display = 'flex';
+  for (const m of options) {
+    const b = document.createElement('button');
+    b.innerHTML = piece(live().turn === 'w' ? m.promo.toUpperCase() : m.promo);
+    b.onclick = () => { box.style.display = 'none'; play(m); };
+    box.appendChild(b);
+  }
+}
+
+// ---------- Partidas ----------
 function newGame() {
   cancel();
-  history = [fromFEN(START)]; moves = []; evals = [];
-  flipped = human() === 'b';
+  game = freshGame(); evals = []; view = null;
+  flipped = game.mode === 'cpu' && game.side === 'b';
   send('ucinewgame');
   save(); render(); pump();
 }
-
-function applyLook() {
-  document.body.classList.toggle('retro', $('theme').value === 'retro');
-  $('logo').src = 'logo_' + $('icon').value + '.png';
-  native?.setIcon($('icon').value);
-}
-
-function load(game) {
+function load(saved) {
   cancel();
-  ({ history, moves, evals = [], flipped } = JSON.parse(JSON.stringify(game)));
-  $('side').value = game.side;
+  const data = JSON.parse(JSON.stringify(saved));
+  evals = data.evals || [];
+  flipped = !!data.flipped;
+  game = { history: data.history, moves: data.moves, side: data.side || 'w', mode: data.mode || 'cpu',
+    ended: data.ended || null, clock: data.clock || null, arrows: data.arrows || [] };
+  view = null; tickAt = Date.now();
   send('ucinewgame');
   save(); render(); pump();
 }
-
 function renderGames() {
   const games = read('games', []), list = $('list');
-  list.innerHTML = games.length ? '' : '<div class="game">Todavía no hay partidas guardadas.</div>';
+  list.innerHTML = games.length ? '' : '<p>Todavía no hay partidas guardadas.</p>';
   games.forEach((g, i) => {
     const row = document.createElement('div');
     row.className = 'game';
     row.innerHTML = '<span></span><button>Abrir</button><button>Borrar</button>';
     row.children[0].textContent = g.name;
-    row.children[1].onclick = () => { load(g); $('games').classList.remove('on'); };
+    row.children[1].onclick = () => { load(g); closeAll(); };
     row.children[2].onclick = () => {
       if (!confirm('¿Borrar esta partida?')) return;
       games.splice(i, 1); write('games', games); renderGames();
@@ -209,40 +326,117 @@ function renderGames() {
   });
 }
 
-$('new').onclick = () => { if (!moves.length || confirm('¿Empezar otra partida? La actual se pierde si no la guardaste.')) newGame(); };
+// ---------- Pantallas y ajustes ----------
+const stack = [];
+function open(id) { stack.push(id); $(id).classList.add('on'); $(id).style.zIndex = stack.length; }
+function back() { const id = stack.pop(); if (id) $(id).classList.remove('on'); return !!id; }
+function closeAll() { while (back()); }
+window.onBack = back; // botón Atrás de Android
+document.querySelectorAll('.back').forEach(b => b.onclick = back);
+
+function applyLook() {
+  document.body.classList.toggle('retro', settings.theme === 'retro');
+  $('logo').src = 'logo_' + settings.icon + '.png';
+  $('avatar').style.backgroundImage = `url(logo_${settings.icon}.png)`;
+  native?.setIcon(settings.icon);
+}
+function showLevel() {
+  const v = +$('level').value;
+  $('level-name').textContent = v >= 3200 ? 'Máximo' : 'Nivel';
+  $('level-num').textContent = Math.max(1320, v);
+}
+function renderNewScreen() {
+  $('time-label').textContent = tcName(settings.tc);
+  $('side').value = settings.side;
+  document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('chosen', b.dataset.mode === settings.mode));
+}
+const remember = () => write('settings', settings);
+
+for (const [key, label] of Object.entries(SWITCHES))
+  $('switches').insertAdjacentHTML('beforeend', `<label class="switch">${label}<input type="checkbox" id="s-${key}"></label>`);
+for (const [name, list] of Object.entries(CONTROLS)) {
+  const title = document.createElement('h3'), grid = document.createElement('div');
+  title.textContent = name;
+  for (const tc of list) {
+    const b = document.createElement('button');
+    b.className = 'wide'; b.textContent = tcName(tc); b.dataset.tc = tc;
+    b.onclick = () => { settings.tc = tc; remember(); renderNewScreen(); back(); };
+    grid.appendChild(b);
+  }
+  $('controls').append(title, grid);
+}
+
+$('open-settings').onclick = () => {
+  for (const k of ['level', 'think', 'theme', 'icon']) $(k).value = settings[k];
+  for (const k in SWITCHES) $('s-' + k).checked = settings[k];
+  showLevel(); open('settings');
+};
+$('level').oninput = showLevel;
+$('apply').onclick = () => {
+  settings.level = +$('level').value;
+  for (const k of ['think', 'theme', 'icon']) settings[k] = $(k).value;
+  for (const k in SWITCHES) settings[k] = $('s-' + k).checked;
+  remember(); applyLook(); hint = null; back(); render();
+};
+$('open-new').onclick = $('o-new').onclick = () => { renderNewScreen(); open('new-screen'); };
+$('open-time').onclick = () => {
+  document.querySelectorAll('[data-tc]').forEach(b => b.classList.toggle('chosen', b.dataset.tc === settings.tc));
+  open('time-screen');
+};
+document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { settings.mode = b.dataset.mode; remember(); renderNewScreen(); });
+$('side').onchange = () => { settings.side = $('side').value; remember(); };
+$('start').onclick = () => {
+  if (game.moves.length && !over() && !confirm('¿Empezar otra partida? La actual se pierde si no la guardaste.')) return;
+  closeAll(); newGame();
+};
+$('open-options').onclick = () => open('options');
+$('open-games').onclick = $('o-games').onclick = () => { renderGames(); open('games'); };
 $('save').onclick = () => {
-  const name = new Date().toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' }) + ' · ' + moves.length + ' jugadas';
+  const name = new Date().toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' }) + ' · ' + game.moves.length + ' jugadas';
   const ok = write('games', [{ name, ...snapshot() }, ...read('games', [])]);
-  $('msg').textContent = ok ? 'Partida guardada' : 'No se pudo guardar';
-};
-$('open-settings').onclick = () => $('settings').classList.add('on');
-$('open-games').onclick = () => { renderGames(); $('games').classList.add('on'); };
-document.querySelectorAll('.close').forEach(b => b.onclick = () => b.closest('.panel').classList.remove('on'));
-$('side').onchange = newGame;
-$('level').onchange = $('time').onchange = save;
-$('rate').onchange = () => { save(); render(); };
-$('theme').onchange = $('icon').onchange = () => { applyLook(); save(); };
-$('flip').onclick = () => { flipped = !flipped; save(); render(); };
-$('hint').onclick = () => {
-  if (result(history) || state().turn !== human()) return;
-  const e = evals[moves.length];
-  if (e) { hint = e.best; render(); } else $('msg').textContent = 'Analizando, intenta en un segundo…';
-};
-$('undo').onclick = () => {
-  cancel();
-  do { if (!moves.length) break; moves.pop(); history.pop(); } while (state().turn !== human());
-  evals.length = Math.min(evals.length, moves.length + 1);
-  save(); render(); pump();
+  closeAll(); $('msg').textContent = ok ? 'Partida guardada' : 'No se pudo guardar';
 };
 $('copy').onclick = () => {
   const fen = toFEN(state());
   if (native) native.copy(fen); else navigator.clipboard?.writeText(fen);
+  closeAll();
+};
+$('draw').onclick = () => { drawing = !drawing; dragFrom = -1; sel = -1; $('draw').classList.toggle('on', drawing); renderBoard(); };
+$('clear').onclick = () => { game.arrows = []; dragFrom = -1; save(); renderBoard(); renderArrows(); };
+$('flip').onclick = () => { flipped = !flipped; save(); render(); };
+
+function goTo(n) {
+  view = n >= game.moves.length ? null : Math.max(0, n);
+  sel = -1; hint = null; render();
+}
+$('prev').onclick = () => goTo(ply() - 1);
+$('next').onclick = () => goTo(ply() + 1);
+$('strip').onclick = e => { if (e.target.dataset.n) goTo(+e.target.dataset.n); };
+
+$('resign').onclick = () => {
+  if (!confirm('¿Seguro que quieres rendirte?')) return;
+  const loser = game.mode === 'cpu' ? game.side : live().turn;
+  game.ended = 'Rendición: ganan las ' + (loser === 'w' ? 'negras' : 'blancas');
+  cancel(); save(); render(); pump();
+};
+$('hint').onclick = () => {
+  if (over() || view !== null || !myTurn()) return;
+  const e = evals[game.moves.length];
+  if (e) { hint = e.best; renderArrows(); } else $('msg').textContent = 'Analizando, intenta en un segundo…';
+};
+$('undo').onclick = () => {
+  cancel();
+  do {
+    if (!game.moves.length) break;
+    game.moves.pop(); game.history.pop();
+  } while (game.mode === 'cpu' && live().turn !== game.side);
+  evals.length = Math.min(evals.length, game.moves.length + 1);
+  game.ended = null; game.arrows = []; view = null;
+  save(); render(); pump();
 };
 
 send('setoption name Threads value ' + Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)));
 send('setoption name Hash value 64');
-const prefs = read('prefs', {});
-for (const k of PREFS) if (prefs[k] !== undefined) $(k).value = prefs[k];
 applyLook();
 const saved = read('game', null);
-if (saved?.history) load({ ...saved, side: saved.side || $('side').value }); else newGame();
+if (saved?.history) load(saved); else newGame();
