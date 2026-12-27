@@ -22,9 +22,20 @@ const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); retu
 
 const SWITCHES = { evalbar: 'Barra de evaluación', comments: 'Comentarios de movimientos', computer: 'Ordenador (mejor línea)', hints: 'Pistas', suggest: 'Flechas de sugerencias', threats: 'Flechas de amenazas', takeback: 'Retroceso de jugadas' };
 const CONTROLS = { '🚀 Bala': ['1+0', '1+1', '2+1'], '⚡ Blitz': ['3+0', '3+2', '5+0'], '⏱ Rápida': ['10+0', '10+5', '15+10'], '∞ Sin reloj': ['0+0'] };
+// [casillas claras, casillas oscuras, botones]
+const COLORS = {
+  verde: ['Verde', '#ebecd0', '#739552', '#81b64c'], azul: ['Azul', '#dee3e6', '#5b83a8', '#3d8bd4'],
+  cafe: ['Café', '#f0d9b5', '#b58863', '#b0793f'], dorado: ['Dorado', '#ffedb8', '#8a5a2b', '#c99a1e'],
+  morado: ['Morado', '#e8e0f2', '#8a6bb0', '#8e5fd0'], rojo: ['Rojo', '#f3ded8', '#b5564b', '#d24b3e'],
+  rosa: ['Rosa', '#fbe4ec', '#cf6f92', '#e0598b'], gris: ['Gris', '#e4e4e4', '#7d8288', '#6f7d8c']
+};
+let picked;
+function markColor() {
+  document.querySelectorAll('[data-color]').forEach(b => b.classList.toggle('chosen', b.dataset.color === picked));
+}
 const tcName = tc => { const [m, i] = tc.split('+').map(Number); return !m ? 'Sin reloj' : i ? m + ' + ' + i : m + ' min'; };
 
-let settings = { level: 3200, think: '1500', theme: 'original', icon: 'clasico', side: 'w', mode: 'cpu', tc: '10+0',
+let settings = { level: 3200, think: '1500', theme: 'original', color: 'verde', icon: 'clasico', side: 'w', mode: 'cpu', tc: '10+0',
   evalbar: true, comments: true, computer: false, hints: true, suggest: false, threats: false, takeback: true, ...read('settings', {}) };
 let game, evals, running = null, sel = -1, view = null, hint = null, flipped = false;
 let drawing = false, dragFrom = -1, tickAt = Date.now();
@@ -336,6 +347,11 @@ document.querySelectorAll('.back').forEach(b => b.onclick = back);
 
 function applyLook() {
   document.body.classList.toggle('retro', settings.theme === 'retro');
+  const [, light, dark, accent] = COLORS[settings.color] || COLORS.verde;
+  for (const [name, value] of [['--light', light], ['--dark', dark], ['--accent', accent]]) {
+    if (settings.theme === 'retro') document.body.style.removeProperty(name);
+    else document.body.style.setProperty(name, value);
+  }
   $('logo').src = 'logo_' + settings.icon + '.png';
   $('avatar').style.backgroundImage = `url(logo_${settings.icon}.png)`;
   native?.setIcon(settings.icon);
@@ -354,6 +370,13 @@ const remember = () => write('settings', settings);
 
 for (const [key, label] of Object.entries(SWITCHES))
   $('switches').insertAdjacentHTML('beforeend', `<label class="switch">${label}<input type="checkbox" id="s-${key}"></label>`);
+for (const [key, [label, light, dark]] of Object.entries(COLORS)) {
+  const b = document.createElement('button');
+  b.dataset.color = key;
+  b.innerHTML = `<i style="background:linear-gradient(135deg,${light} 50%,${dark} 50%)"></i>${label}`;
+  b.onclick = () => { picked = key; $('theme').value = 'original'; markColor(); };
+  $('colors').appendChild(b);
+}
 for (const [name, list] of Object.entries(CONTROLS)) {
   const title = document.createElement('h3'), grid = document.createElement('div');
   title.textContent = name;
@@ -369,6 +392,7 @@ for (const [name, list] of Object.entries(CONTROLS)) {
 $('open-settings').onclick = () => {
   for (const k of ['level', 'think', 'theme', 'icon']) $(k).value = settings[k];
   for (const k in SWITCHES) $('s-' + k).checked = settings[k];
+  picked = settings.color; markColor();
   showLevel(); open('settings');
 };
 $('level').oninput = showLevel;
@@ -376,6 +400,7 @@ $('apply').onclick = () => {
   settings.level = +$('level').value;
   for (const k of ['think', 'theme', 'icon']) settings[k] = $(k).value;
   for (const k in SWITCHES) settings[k] = $('s-' + k).checked;
+  settings.color = picked;
   remember(); applyLook(); hint = null; back(); render();
 };
 $('open-new').onclick = $('o-new').onclick = () => { renderNewScreen(); open('new-screen'); };
