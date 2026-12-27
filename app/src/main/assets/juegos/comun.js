@@ -1,5 +1,14 @@
 // Utilidades compartidas por los juegos
 var GAMES = typeof GAMES === 'undefined' ? {} : GAMES;
+// Compara la jugada hecha con todas las posibles (valores en puntos de 0 a 100)
+function fromScores(list, key) {
+  const mine = list.find(x => x.key === key);
+  if (!mine) return null;
+  const others = list.filter(x => x.key !== key).map(x => x.v);
+  const top = Math.max(mine.v, ...others), second = others.length ? Math.max(...others) : -Infinity;
+  const best = mine.v >= top - .01;
+  return { loss: Math.max(0, top - mine.v), best, only: best && others.length > 0 && mine.v - second >= 12 };
+}
 const clone = x => JSON.parse(JSON.stringify(x));
 const rnd = n => Math.floor(Math.random() * n);
 const pick = a => a[rnd(a.length)];

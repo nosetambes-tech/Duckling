@@ -158,6 +158,13 @@
       after.queue = after.turn === s.turn ? rest : [];
       return after;
     },
+    rate(before, after, start) {
+      if (!start || !before.dice.length || (after.turn === before.turn && !this.over(after))) return null;
+      const p = start.turn, key = t => JSON.stringify([t.pts, t.bar, t.off]);
+      const all = plans(start);
+      if (!all[0].path.length) return null;
+      return fromScores(all.map(o => ({ key: key(o.end), v: value(o.end, p) * 1.1 })), key(after));
+    },
     ai(s, level = 1) {
       if (!s.dice.length) return roll(s);
       const all = plans(s);

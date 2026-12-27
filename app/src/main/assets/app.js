@@ -57,7 +57,6 @@ const save = () => write('game', snapshot());
 
 // ---------- Calificación de jugadas ----------
 const win = cp => 100 / (1 + Math.exp(-0.00368 * cp));
-const GRADES = [['Mejor', '#5fd06a'], ['Excelente', '#a5d63f'], ['Buena', '#c3d9a0'], ['Regular', '#f7c631'], ['Mala', '#ff9a3d'], ['Error grave', '#ff5a47']];
 // Precisión de un jugador (0-100) según cuánto bajó su probabilidad de ganar
 function statsOf(color) {
   const count = GRADES.map(() => 0);
@@ -69,16 +68,33 @@ function statsOf(color) {
     if (!g) return;
     const loss = Math.max(0, (color === 'w' ? 1 : -1) * (win(evals[n].cp) - win(evals[n + 1].cp)));
     count[g[2]]++; rated++;
-    total += g[2] === 0 ? 100 : Math.max(0, Math.min(100, 103.17 * Math.exp(-0.04354 * loss) - 3.17));
+    total += [0, 1, 2, 5].includes(g[2]) ? 100 : Math.max(0, Math.min(100, 103.17 * Math.exp(-0.04354 * loss) - 3.17));
   });
   return { count, rated, played, accuracy: rated ? Math.round(total / rated) : null };
 }
+// ¿Entrega material? La pieza queda para ser capturada con ganancia del rival
+function isSacrifice(s, m) {
+  const piece_ = VALUE[s.b[m.from].toLowerCase()], taken = s.b[m.to] ? VALUE[s.b[m.to].toLowerCase()] : 0;
+  if (piece_ < 3 || piece_ > 9 || piece_ - taken < 2) return false;
+  const after = apply(s, m);
+  return legal(after).filter(r => r.to === m.to).some(r => VALUE[after.b[r.from].toLowerCase()] < piece_ ||
+    !legal(apply(after, r)).some(x => x.to === m.to));
+}
+const lossAt = n => evals[n] && evals[n + 1] ? Math.max(0, (game.history[n].turn === 'w' ? 1 : -1) * (win(evals[n].cp) - win(evals[n + 1].cp))) : 0;
 function grade(n) {
-  const before = evals[n], after = evals[n + 1];
-  if (!before || !after) return null;
-  const sign = game.history[n].turn === 'w' ? 1 : -1;
-  const loss = sign * (win(before.cp) - win(after.cp));
-  const k = game.moves[n].uci === before.best ? 0 : loss < 2 ? 1 : loss < 5 ? 2 : loss < 10 ? 3 : loss < 20 ? 4 : 5;
+  const before = evals[n], after = evals[n + 1], played = game.moves[n];
+  if (!played) return null;
+  const book = inBook(game.moves.slice(0, n + 1).map(m => m.uci));
+  if (!book && (!before || !after)) return null;
+  let k = 5;
+  if (!book) {
+    const s = game.history[n], sign = s.turn === 'w' ? 1 : -1, loss = lossAt(n);
+    const best = played.uci === before.best, mine = win(sign * before.cp);
+    const only = best && before.second !== undefined && mine - win(sign * before.second) >= 12;
+    const move = legal(s).find(m => uci(m) === played.uci);
+    const brilliant = loss < 2 && mine < 92 && win(sign * after.cp) >= 45 && !!move && isSacrifice(s, move);
+    k = classify({ loss, best, only, brilliant, prevLoss: n ? lossAt(n - 1) : 0 });
+  }
   return [...GRADES[k], k];
 }
 // Última jugada del usuario hasta la posición visible
@@ -142,6 +158,7 @@ function renderBoard() {
     if (s.b[i]) d.innerHTML = piece(s.b[i]);
     if (n % 8 === 0) d.insertAdjacentHTML('beforeend', `<small style="bottom:auto;top:1px">${sqName(i)[1]}</small>`);
     if (n >= 56) d.insertAdjacentHTML('beforeend', `<small style="left:auto;right:2px">${sqName(i)[0]}</small>`);
+    if (settings.comments && last && last.to === i) { const g = grade(ply() - 1); if (g) d.insertAdjacentHTML('beforeend', badge(g[2], 'mark')); }
     board.appendChild(d);
   }
 }
@@ -152,7 +169,7 @@ function renderInfo() {
   $('eval').textContent = e ? e.text : n ? '…' : '0.00';
   if (e || !n) $('fill').style.width = (e ? win(e.cp) : 50) + '%';
   const j = judged(), g = settings.comments && j >= 0 ? grade(j) : null;
-  $('c-left').innerHTML = !settings.comments || j < 0 ? '' : `${Math.floor(j / 2) + 1}. ${game.moves[j].san} <b style="color:${g ? g[1] : 'inherit'}">${g ? g[0] : 'Analizando…'}</b>`;
+  $('c-left').innerHTML = !settings.comments || j < 0 ? '' : `${Math.floor(j / 2) + 1}. ${game.moves[j].san} ${g ? badge(g[2]) : ''} <b style="color:${g ? g[1] : 'inherit'}">${g ? g[0] : 'Analizando…'}</b>`;
   $('c-right').innerHTML = g && game.moves[j].uci !== evals[j].best ? `${evals[j].bestSan} era <b style="color:#81b64c">Mejor</b>` : '';
   $('line').textContent = settings.computer && e?.pv ? 'Línea: ' + e.pv : '';
   $('msg').textContent = !native ? 'Motor no disponible (vista previa)' : view !== null ? 'Revisando jugadas' : over() || (game.mode === 'two' ? (live().turn === 'w' ? 'Juegan las blancas' : 'Juegan las negras') : myTurn() ? 'Tu turno' : 'Pensando…');
@@ -197,11 +214,11 @@ function renderSummary() {
   const sides = cpu ? [game.side, game.side === 'w' ? 'b' : 'w'] : ['w', 'b'];
   const [a, b] = sides.map(statsOf);
   const names = cpu ? ['Tú', 'Ordenador'] : ['Blancas', 'Negras'];
-  const row = (label, x, y, color) => `<tr><td>${color ? `<i style="background:${color}"></i>` : ''}${label}</td><td>${x}</td><td>${y}</td></tr>`;
+  const row = (label, x, y) => `<tr><td>${label}</td><td>${x}</td><td>${y}</td></tr>`;
   const done = a.rated + b.rated, all = a.played + b.played;
   $('sum-stats').innerHTML = `<table><tr><th></th><th>${names[0]}</th><th>${names[1]}</th></tr>` +
     row('Precisión', a.accuracy === null ? '–' : a.accuracy + '%', b.accuracy === null ? '–' : b.accuracy + '%') +
-    GRADES.map(([label, color], k) => row(label, a.count[k], b.count[k], color)).join('') + '</table>' +
+    GRADES.map(([label], k) => row(badge(k) + label, a.count[k], b.count[k])).join('') + '</table>' +
     (done < all ? `<small>${native ? `Analizando… ${done} de ${all} jugadas` : 'Sin motor: no se pueden calificar las jugadas'}</small>` : '');
 }
 // Abre el resumen una sola vez al terminar la partida
@@ -255,6 +272,7 @@ function search(type, n) {
   const elo = type === 'move' && settings.level < 3200 ? Math.max(1320, settings.level) : 0;
   send('setoption name UCI_LimitStrength value ' + (elo > 0));
   if (elo) send('setoption name UCI_Elo value ' + elo);
+  send('setoption name MultiPV value ' + (type === 'analysis' ? 2 : 1));
   send('position startpos' + (n ? ' moves ' + game.moves.slice(0, n).map(m => m.uci).join(' ') : ''));
   running = { type, n, dead: false };
   const left = game.clock ? game.clock[live().turn] : Infinity;
@@ -288,6 +306,8 @@ window.onEngine = line => {
     const v = +m[2] * (game.history[q.n].turn === 'w' ? 1 : -1);
     q.score = m[1] === 'mate' ? { cp: v > 0 ? 10000 : -10000, text: 'Mate en ' + Math.abs(v) }
       : { cp: v, text: (v > 0 ? '+' : '') + (v / 100).toFixed(2) };
+    if (/ multipv [2-9]/.test(line)) { q.second = q.score.cp; q.score = q.first; return; }
+    q.first = q.score;
     q.pv = line.split(' pv ')[1] || q.pv;
   } else if (line.startsWith('bestmove')) {
     running = null;
@@ -302,8 +322,8 @@ window.onEngine = line => {
           if (!m) break;
           pv.push(san(s, m)); s = apply(s, m);
         }
-        evals[q.n] = { ...(q.score || { cp: 0, text: '0.00' }), best, pv: pv.join(' '), bestSan: move ? san(game.history[q.n], move) : best };
-        save(); renderArrows(); renderInfo();
+        evals[q.n] = { ...(q.score || { cp: 0, text: '0.00' }), second: q.second, best, pv: pv.join(' '), bestSan: move ? san(game.history[q.n], move) : best };
+        save(); renderBoard(); renderArrows(); renderInfo(); if ($('summary').classList.contains('on')) renderSummary();
       } else if (move && !over()) return play(move);
     }
     pump();

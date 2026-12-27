@@ -154,6 +154,23 @@
       if (!top) return this.ai(s, 2);
       return fire(s, pick([...heat.keys()].filter(i => heat[i] === top)));
     },
+    // Calidad según la probabilidad de acertar en la casilla elegida
+    rate(before, after) {
+      if (before.placing) return null;
+      const p = before.turn, e = 1 - p, done = new Set(before.shots[p]);
+      const gone = new Set(before.fleets[e].filter(sh => sunk(before, e, sh)).flat());
+      const hits = before.shots[p].filter(i => hit(before, e, i) && !gone.has(i));
+      const heat = Array(100).fill(0);
+      for (const ship of before.fleets[e].filter(sh => !sunk(before, e, sh))) for (const d of [1, 10]) for (let a = 0; a < 100; a++) {
+        if (d === 1 ? a % 10 + ship.length > 10 : (a / 10 | 0) + ship.length > 10) continue;
+        const cells = ship.map((_, k) => a + k * d);
+        if (cells.some(c => gone.has(c) || (done.has(c) && !hits.includes(c)))) continue;
+        const weight = 1 + cells.filter(c => hits.includes(c)).length * 25;
+        for (const c of cells) if (!done.has(c)) heat[c] += weight;
+      }
+      const top = Math.max(...heat) || 1;
+      return { loss: (1 - heat[after.last] / top) * 30, best: heat[after.last] === top };
+    },
     ai(s, level = 1) {
       const p = s.turn, done = new Set(s.shots[p]);
       const afloat = s.fleets[1-p].filter(sh => !sunk(s, 1-p, sh));

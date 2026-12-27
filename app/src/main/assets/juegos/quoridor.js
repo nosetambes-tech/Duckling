@@ -129,6 +129,16 @@
       } catch (e) { if (e !== stop) throw e; }
       return best;
     },
+    rate(before, after) {
+      const p = before.turn, key = t => JSON.stringify([t.pos, t.walls]);
+      const list = options(before);
+      if (!list.some(t => key(t) === key(after))) list.push(after);
+      // mira la mejor respuesta del rival a cada jugada
+      const score = t => t.pos[p][0] === goalRow(p) ? 1000 : Math.min(...options(t).map(r => r.pos[1 - p][0] === goalRow(1 - p) ? -1000 : value(r, p)));
+      const quick = list.map(t => ({ t, q: value(t, p) })).sort((a, b) => b.q - a.q).slice(0, 20);
+      if (!quick.some(o => key(o.t) === key(after))) quick.push({ t: after });
+      return fromScores(quick.map(o => ({ key: key(o.t), v: 100 / (1 + Math.exp(-score(o.t) / 3)) })), key(after));
+    },
     ai(s, level = 1) {
       const goalMove = steps(s).find(to => to[0] === goalRow(s.turn));
       if (goalMove) return walk(s, goalMove);

@@ -61,6 +61,18 @@
       ui.sel = s.b[i] === s.turn ? i : -1;
     },
     max(s) { return this.ai(s, 3); },
+    // Calidad según cuánto acerca las fichas a la meta
+    rate(before, after) {
+      const p = before.turn, key = after.b.join();
+      const tip = p ? { x: -4, y: -4, z: 8 } : { x: 4, y: 4, z: -8 };
+      const far = b => b.reduce((sum, v, i) => { if (v !== p) return sum; const d = dist(CELLS[i], tip); return sum + d * 10 + d * d; }, 0);
+      const now = far(before.b);
+      const scored = before.b.flatMap((v, from) => v === p ? targets(before.b, from).map(to => {
+        const b = apply(before, from, to).b;
+        return { key: b.join(), v: (now - far(b)) * .45 };
+      }) : []);
+      return fromScores(scored, key);
+    },
     ai(s, level = 1) {
       const p = s.turn, tip = p ? { x: -4, y: -4, z: 8 } : { x: 4, y: 4, z: -8 };
       // Casillas de la meta que se pueden llenar, de la más profunda a la menos

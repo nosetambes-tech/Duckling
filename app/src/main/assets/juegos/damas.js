@@ -125,6 +125,12 @@
       if (!move) throw new Error('jugada desconocida ' + line);
       return apply(s, move);
     },
+    rate(before, after) {
+      const list = moves(before), key = after.b.join();
+      const win = v => 100 / (1 + Math.exp(-v / 150)), deadline = Date.now() + 1500;
+      const scored = list.map(m => { const t = apply(before, m); return { key: t.b.join(), v: win(-search(t, 3, -Infinity, Infinity, deadline)) }; });
+      return fromScores(scored, key);
+    },
     ai(s, level = 1) {
       const list = moves(s).sort(() => Math.random() - .5);
       if (level === 0 && Math.random() < .45) return apply(s, pick(list));

@@ -157,3 +157,18 @@ body.retro #goban stop:first-child{stop-color:#b4cc6c}body.retro #goban stop:las
 body.retro #felt stop:first-child{stop-color:#6d9a3c}body.retro #felt stop:last-child{stop-color:#639036}
 body.retro #sea stop:first-child{stop-color:#4f7c2c}body.retro #sea stop:last-child{stop-color:#467025}
 body.retro #steel stop:first-child{stop-color:#dce89a}body.retro #steel stop:last-child{stop-color:#b4cc6c}
+
+/* ---------- Calidad de las jugadas ---------- */
+.badge{width:20px;height:20px;vertical-align:middle;margin-right:5px;flex:none}
+.sq svg.mark{inset:auto;right:-4px;top:-4px;width:46%;height:46%;z-index:2}
+#g-marks{text-align:center}
+#g-marks .verdict{font-size:15px}
+#g-marks .verdict span{color:var(--mute);font-size:12px}
+#g-marks .trail{margin-top:4px;white-space:nowrap;overflow:hidden}
+#g-marks .trail .badge{width:17px;height:17px;margin-right:2px}
+#g-stats table{width:100%;border-collapse:collapse;background:var(--card);border-radius:12px;font-size:14px;text-align:center}
+#g-stats td,#g-stats th{padding:5px 8px}
+#g-stats td:first-child{text-align:left}
+#summary{justify-content:flex-start}
+#sum-stats td{padding:3px 8px}
+#board{isolation:isolate}

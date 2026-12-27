@@ -12,4 +12,4 @@ if sys.argv[1] == "wildbg":
     run([sys.argv[2]], [" ".join(map(str, pos)) + " 3 1"], lambda o: o.split()[5] == "2")
 else:
     run([sys.argv[2], "gtp", "-model", sys.argv[3], "-config", "motores/go.cfg"],
-        ["boardsize 9", "komi 7.5", "clear_board", "play B E5", "7 genmove W", "quit"], lambda o: "=7 " in o)
+        ["boardsize 9", "komi 7.5", "clear_board", "play B E5", "kata-raw-nn 0", "7 genmove W", "quit"], lambda o: "=7 " in o and "whiteWin " in o)

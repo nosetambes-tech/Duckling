@@ -102,6 +102,16 @@
     },
     click: (s, id) => play(s, +id),
     engineName: 'KataGo',
+    async rate(before, after) {
+      if (after.moves.length <= before.moves.length) return null;
+      const COLS = 'ABCDEFGHJKLMNOPQRST', n = before.n;
+      const vertex = i => i < 0 ? 'pass' : COLS[i % n] + (n - (i / n | 0));
+      const white = async s => +(await ask('katago', [`boardsize ${n}`, 'komi 7.5', 'clear_board',
+        ...s.moves.map((m, k) => `play ${k % 2 ? 'W' : 'B'} ${vertex(m)}`), 'kata-raw-nn 0'], l => l.startsWith('whiteWin '))).split(' ')[1];
+      const first = await white(before), second = await white(after);
+      const loss = Math.max(0, (before.turn ? first - second : second - first) * 100);
+      return { loss, best: loss < 1 };
+    },
     // Máximo: KataGo con red neuronal b10c128
     async max(s) {
       const COLS = 'ABCDEFGHJKLMNOPQRST', n = s.n;

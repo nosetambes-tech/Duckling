@@ -13,7 +13,7 @@
     ['naval', 'Batalla naval', '#3b8fd0', '#123f6d', '<path d="M8 62h84L78 82H24z" fill="url(#steel)" stroke="#1d232b" stroke-width="3"/>' + rect(34, 46, 30, 16, 'url(#steel)', 'rx="3" stroke="#1d232b" stroke-width="3"') + rect(46, 28, 8, 18, 'var(--ink)') + disc(78, 24, 12, 'black') + '<path d="M82 14l6-8" stroke="var(--hint)" stroke-width="4" stroke-linecap="round"/><path d="M6 88q11-8 22 0t22 0 22 0 22 0" fill="none" stroke="var(--foam)" stroke-width="4"/>']
   ];
   const NAMES = ['Fácil', 'Medio', 'Difícil', 'Máximo'];
-  let note = '', turnId = 0;
+  let note = '', turnId = 0, judging = false, session = 0;
   let level = read('dificultad', 1);
   let id = null, data, ui = { sel: -1 }, timer = null;
   const home = $('home');
@@ -22,8 +22,8 @@
   const persist = () => write('juego-' + id, data);
 
   function start(mode = $('vs').value, lv = level) {
-    clearTimeout(timer); timer = null; turnId++; note = '';
-    data = { mode, level: lv, state: g().setup() };
+    clearTimeout(timer); timer = null; turnId++; note = ''; session++; judging = false;
+    data = { mode, level: lv, state: g().setup(), marks: [], loss: [0, 0] };
     ui = { sel: -1, dir: 'h' };
     $('cover').classList.remove('on');
     persist(); draw(); schedule();
@@ -41,6 +41,13 @@
       $('p' + p).innerHTML = svg(disc(50, 46, 40, game.chip[p])).repeat(1) + `<div><b>${name}</b><small>${game.info(s, p)}</small></div>` + (active ? `<em>${cpuTurn() ? 'Pensando…' : 'Juega'}</em>` : '');
     }
     $('g-status').textContent = end || note || s.msg || '';
+    const marks = data.marks || [], who = p => cpu ? (p ? 'Ordenador' : 'Tú') : game.players[p];
+    const last = marks[marks.length - 1];
+    $('g-marks').innerHTML = !last ? '' : `<div class="verdict">${badge(last.k)} <b style="color:${GRADES[last.k][1]}">${GRADES[last.k][0]}</b> <span>${who(last.p)}</span></div>` +
+      `<div class="trail">${marks.slice(-14).map(m => badge(m.k)).join('')}</div>`;
+    const count = (p, k) => marks.filter(m => m.p === p && m.k === k).length;
+    $('g-stats').innerHTML = !end || !marks.length ? '' : `<table><tr><th>Cómo te fue</th><th>${who(0)}</th><th>${who(1)}</th></tr>` +
+      GRADES.map(([label], k) => count(0, k) + count(1, k) ? `<tr><td>${badge(k)}${label}</td><td>${count(0, k)}</td><td>${count(1, k)}</td></tr>` : '').join('') + '</table>';
     const view = game.svg(s, ui);
     $('g-board').setAttribute('viewBox', view.box);
     $('g-board').innerHTML = view.body;
@@ -49,10 +56,33 @@
     $('g-buttons').innerHTML = buttons.map(([key, label]) => `<button data-b="${key}">${label}</button>`).join('');
   }
 
+  // Califica la jugada; el ordenador espera a que termine
+  function judge(before, next, turnStart) {
+    const game = g(), mine = session, p = game.turn(before);
+    judging = true;
+    new Promise(r => setTimeout(r, 40))
+      .then(() => mine === session ? game.rate(before, next, turnStart) : null)
+      .catch(() => null)
+      .then(r => {
+        if (mine !== session) return;
+        judging = false;
+        if (r) {
+          (data.marks ||= []).push({ p, k: classify({ ...r, prevLoss: data.loss?.[1 - p] }) });
+          (data.loss ||= [0, 0])[p] = r.loss;
+          persist();
+          if (!$('cover').classList.contains('on')) draw();
+        }
+        schedule();
+      });
+  }
+
   function commit(next) {
     const before = data.state, game = g();
+    // backgammon: recuerda cómo estaba al tirar los dados para calificar el turno completo
+    if (next.dice?.length && !before.dice?.length) data.turnStart = next;
     data.state = next; ui.sel = -1;
     persist(); draw();
+    judge(before, next, data.turnStart);
     if (game.handoff && data.mode === 'two' && next.turn !== before.turn && !game.over(next)) {
       // se muestra el resultado del disparo antes de tapar las naves
       $('g-board').innerHTML = '';
@@ -64,7 +94,7 @@
 
   // El ordenador juega con una pequeña pausa para que se vea cada paso
   function schedule() {
-    if (timer || !id || !$('play').classList.contains('on') || !cpuTurn() || g().over(data.state)) return;
+    if (timer || judging || !id || !$('play').classList.contains('on') || !cpuTurn() || g().over(data.state)) return;
     const mine = ++turnId;
     timer = setTimeout(async () => {
       const alive = () => mine === turnId && $('play').classList.contains('on') && cpuTurn();
@@ -84,7 +114,7 @@
   function openGame(key) {
     if (key === 'ajedrez') { home.classList.remove('on'); render(); return; }
     id = key;
-    clearTimeout(timer); timer = null; turnId++; note = '';
+    clearTimeout(timer); timer = null; turnId++; note = ''; session++; judging = false;
     const saved = read('juego-' + id, null);
     open('play');
     $('cover').classList.remove('on');
@@ -100,13 +130,13 @@
 
   $('g-board').onclick = e => {
     const cell = e.target.closest('[data-c]');
-    if (!cell || cpuTurn() || g().over(data.state)) return;
+    if (!cell || judging || cpuTurn() || g().over(data.state)) return;
     const next = g().click(data.state, cell.dataset.c, ui);
     if (next) commit(next); else draw();
   };
   $('g-buttons').onclick = e => {
     const key = e.target.dataset.b;
-    if (!key) return;
+    if (!key || judging) return;
     if (key === 'again') return start(data.mode, data.level);
     ui.cpu = data.mode === 'cpu';
     const next = g().press(data.state, key, ui);
