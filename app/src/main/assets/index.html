@@ -8,7 +8,7 @@
 </head>
 <body>
 <main>
-  <header class="top"><button class="ico" id="open-new" aria-label="Nueva partida">←</button><h1><img id="logo" src="logo_clasico.png" alt="">Duckling Chess</h1><button class="ico" id="open-settings" aria-label="Ajustes">⚙</button></header>
+  <header class="top"><button class="ico" id="open-new" aria-label="Menú de juegos">←</button><h1><img id="logo" src="logo_clasico.png" alt="">Duckling Chess</h1><button class="ico" id="open-settings" aria-label="Ajustes">⚙</button></header>
   <div id="strip"></div>
   <div id="bar"><div id="fill"></div><span id="eval">0.00</span></div>
   <div id="comment"><span id="c-left"></span><span id="c-right"></span></div>
@@ -22,6 +22,21 @@
     <button id="hint"><i>✦</i>Pista</button><button id="undo"><i>↶</i>Deshacer</button>
   </footer>
 </main>
+
+<div class="screen on" id="home">
+  <header class="top"><span></span><h1><img id="home-logo" src="logo_clasico.png" alt="">Duckling Juegos</h1><button class="ico" id="home-settings" aria-label="Ajustes">⚙</button></header>
+  <div id="tiles"></div>
+  <label class="field">Modo (excepto ajedrez)<select id="vs"><option value="cpu">Contra el ordenador</option><option value="two">2 jugadores, un teléfono</option></select></label>
+</div>
+
+<div class="screen" id="play">
+  <header class="top"><button class="ico back">←</button><h2 id="g-title"></h2><button class="ico" id="g-new" aria-label="Nueva partida">↻</button></header>
+  <div id="g-status"></div>
+  <svg id="g-board"></svg>
+  <div id="g-buttons"></div>
+  <p id="g-help"></p>
+  <div id="cover"><h2 id="cover-text"></h2><button class="wide green" id="cover-ok">Estoy listo</button></div>
+</div>
 
 <div class="screen" id="new-screen">
   <header class="top"><button class="ico back">←</button><h2>Nueva partida</h2><span></span></header>
@@ -67,5 +82,13 @@
 <div id="promo"></div>
 <script src="chess.js"></script>
 <script src="app.js"></script>
+<script src="juegos/comun.js"></script>
+<script src="juegos/damas.js"></script>
+<script src="juegos/chinas.js"></script>
+<script src="juegos/backgammon.js"></script>
+<script src="juegos/quoridor.js"></script>
+<script src="juegos/go.js"></script>
+<script src="juegos/naval.js"></script>
+<script src="juegos/menu.js"></script>
 </body>
 </html>

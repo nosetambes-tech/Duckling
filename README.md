@@ -1,6 +1,6 @@
 # Duckling Chess
 
-App de ajedrez para Android (10 o superior, arm64) con el motor Stockfish 19.
+App para Android (10 o superior, arm64), sin conexión: ajedrez (motor Stockfish 19), damas internacionales, damas chinas, backgammon, Quoridor, Go y batalla naval.
 
 Incluye análisis de jugadas, partidas guardadas, estilos Original y Retro y dos logos.
 

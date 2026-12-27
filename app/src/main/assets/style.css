@@ -7,7 +7,7 @@ main{max-width:520px;margin:auto;height:100vh;display:flex;flex-direction:column
 .top{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;padding:8px 6px;flex:none}
 .ico{font-size:26px;color:var(--mute);height:40px}
 h1,h2{font-size:19px;display:flex;justify-content:center;align-items:center;gap:8px}
-#logo{width:34px;height:34px}
+#logo,#home-logo{width:34px;height:34px}
 #strip{white-space:nowrap;overflow-x:auto;padding:2px 12px;font-weight:700;font-size:15px;min-height:24px;flex:none}
 #strip span{margin-right:8px;padding:1px 3px;border-radius:3px}
 #strip span.on{background:var(--card)}
@@ -72,6 +72,17 @@ input[type=range]{accent-color:var(--accent);height:34px}
 #colors button{background:var(--card);border-radius:10px;padding:8px;font-size:12px;font-weight:600}
 #colors button.chosen{outline:3px solid #fff}
 #colors i{display:block;height:34px;border-radius:6px;margin-bottom:5px}
+#tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#tiles button{background:var(--card);border-radius:14px;padding:16px 8px;font-weight:700;box-shadow:0 2px 0 #0005}
+#tiles i{display:block;font-style:normal;font-size:34px;line-height:46px}
+#tiles button:first-child{grid-column:span 2;background:var(--accent);color:#fff}
+#g-status{text-align:center;font-weight:700;min-height:24px}
+#g-board{display:block;width:100%;max-height:72vh;touch-action:manipulation}
+#g-buttons{display:flex;gap:10px;justify-content:center}
+#g-buttons button{background:var(--accent);color:#fff;border-radius:10px;padding:13px 18px;font-weight:700}
+#g-help{font-size:12px;color:var(--mute);text-align:center}
+#play .screen-cover,#cover{position:fixed;inset:0;max-width:none;background:var(--bg);display:none;flex-direction:column;justify-content:center;align-items:center;gap:24px;padding:24px}
+#cover.on{display:flex}
 /* Estilo retro */
 body.retro{--bg:#122b0d;--card:#2c5420;--text:#e6efa6;--mute:#a9c46c;--accent:#6f9b38;--light:#dce89a;--dark:#4f7c2c;--last:#8a9a1a88;--pw:#eef5b8;--pb:#1f4216;--pwi:#122b0d;--pbi:#eef5b8;font-family:monospace;background:radial-gradient(#2c5420 22%,transparent 24%) 0 0/8px 8px,#122b0d}
 body.retro .screen{background:#122b0d}

@@ -167,7 +167,7 @@ function render() { renderBoard(); renderArrows(); renderInfo(); renderClocks();
 setInterval(() => {
   const now = Date.now(), delta = now - tickAt;
   tickAt = now;
-  if (!game.clock || !game.moves.length || over() || document.hidden) return;
+  if (!game.clock || !game.moves.length || over() || document.hidden || $('home').classList.contains('on')) return;
   const c = live().turn;
   game.clock[c] = Math.max(0, game.clock[c] - delta);
   if (!game.clock[c]) { game.ended = 'Se acabó el tiempo: ganan las ' + (c === 'w' ? 'negras' : 'blancas'); cancel(); render(); }
@@ -352,7 +352,7 @@ function applyLook() {
     if (settings.theme === 'retro') document.body.style.removeProperty(name);
     else document.body.style.setProperty(name, value);
   }
-  $('logo').src = 'logo_' + settings.icon + '.png';
+  $('logo').src = $('home-logo').src = 'logo_' + settings.icon + '.png';
   $('avatar').style.backgroundImage = `url(logo_${settings.icon}.png)`;
   native?.setIcon(settings.icon);
 }
@@ -403,7 +403,7 @@ $('apply').onclick = () => {
   settings.color = picked;
   remember(); applyLook(); hint = null; back(); render();
 };
-$('open-new').onclick = $('o-new').onclick = () => { renderNewScreen(); open('new-screen'); };
+$('o-new').onclick = () => { renderNewScreen(); open('new-screen'); };
 $('open-time').onclick = () => {
   document.querySelectorAll('[data-tc]').forEach(b => b.classList.toggle('chosen', b.dataset.tc === settings.tc));
   open('time-screen');
