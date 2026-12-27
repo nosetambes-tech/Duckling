@@ -35,26 +35,31 @@
     setup: () => ({ b: CELLS.map(c => c.z > 4 ? 0 : c.z < -4 ? 1 : -1), turn: 0, last: [], n: 0 }),
     turn: s => s.turn,
     over: s => full(s.b, 0) ? 'Ganan las rojas' : full(s.b, 1) ? 'Ganan las azules' : null,
+    info: (s, p) => `${s.b.filter((v, i) => v === p && goal(i, p)).length}/10 en la meta`,
+    chip: ['red', 'blue'],
     svg(s, ui) {
       const moves = ui.sel >= 0 ? targets(s.b, ui.sel) : [];
-      let out = rect(0, 0, 1000, 1000, 'var(--light)', 'rx="30"');
+      const P = (x, y) => `${500 + x},${500 + y}`;
+      let out = circle(500, 500, 510, 'url(#wood)') + circle(500, 500, 490, 'url(#goban)');
+      // estrella de fondo con las dos puntas de color
+      out += `<polygon points="${P(0,-510+24)} ${P(158,-228)} ${P(-158,-228)}" fill="#3d7fd955"/><polygon points="${P(0,486)} ${P(158,228)} ${P(-158,228)}" fill="#d9483d55"/>`;
       CELLS.forEach((c, i) => {
-        const x = 500 + (c.x - c.y) * 37, y = 500 + c.z * 57;
-        out += `<g data-c="${i}">` + rect(x-37, y-28, 74, 56, 'transparent');
-        out += circle(x, y, 27, goal(i, 0) ? '#3d7fd933' : goal(i, 1) ? '#d9483d33' : '#0002');
-        if (s.b[i] >= 0) out += circle(x, y, 30, s.b[i] ? '#3d7fd9' : '#d9483d', 'stroke="#0007" stroke-width="3"') + circle(x-9, y-9, 8, '#fff8');
-        if (ui.sel === i || s.last.includes(i)) out += circle(x, y, 33, 'none', 'stroke="#222" stroke-width="5"');
-        if (moves.includes(i)) out += circle(x, y, 13, '#222a');
+        const x = 500 + (c.x - c.y) * 34, y = 500 + c.z * 55;
+        out += `<g data-c="${i}">` + rect(x-34, y-27, 68, 54, 'transparent') + circle(x, y, 25, 'url(#peg)');
+        if (s.last.includes(i)) out += circle(x, y, 34, '#ffe45c88');
+        if (s.b[i] >= 0) out += disc(x, y - 2, 29, s.b[i] ? 'blue' : 'red');
+        if (ui.sel === i) out += circle(x, y - 2, 35, 'none', 'stroke="#fff" stroke-width="6"');
+        if (moves.includes(i)) out += circle(x, y, 16, '#2fd48a', 'stroke="#0007" stroke-width="3"');
         out += '</g>';
       });
-      return { box: '0 0 1000 1000', body: out };
+      return { box: '-10 -10 1020 1020', body: out };
     },
     click(s, id, ui) {
       const i = +id;
       if (ui.sel >= 0 && targets(s.b, ui.sel).includes(i)) return apply(s, ui.sel, i);
       ui.sel = s.b[i] === s.turn ? i : -1;
     },
-    ai(s) {
+    ai(s, level = 1) {
       const p = s.turn, tip = p ? { x: -4, y: -4, z: 8 } : { x: 4, y: 4, z: -8 };
       // Casillas de la meta que se pueden llenar, de la más profunda a la menos
       const slots = CELLS.map((c, i) => [c, i]).filter(([, i]) => goal(i, p) && (s.b[i] < 0 || s.b[i] === p))
@@ -75,15 +80,18 @@
         return total;
       };
       const history = s.history || [[], []];
-      let best = null, low = Infinity;
-      s.b.forEach((v, from) => {
-        if (v !== p) return;
-        for (const to of targets(s.b, from)) {
-          const b = apply(s, from, to).b;
-          const value = cost(b) + Math.random() * 4 + (history[p].includes(b.join()) ? 500 : 0);
-          if (value < low) { low = value; best = [from, to]; }
-        }
-      });
+      const all = b => b.flatMap((v, from) => v === p ? targets(b, from).map(to => [from, to]) : []);
+      const moved = (b, [from, to]) => { const n = b.slice(); n[to] = p; n[from] = -1; return n; };
+      const noise = [60, 14, 3][level];
+      let options = all(s.b).map(m => {
+        const b = moved(s.b, m);
+        return { m, b, v: cost(b) + Math.random() * noise + (history[p].includes(b.join()) ? 500 : 0) };
+      }).sort((a, b) => a.v - b.v);
+      // Difícil: mira también la mejor continuación propia
+      if (level === 2) options = options.slice(0, 14)
+        .map(o => ({ ...o, v: o.v * .7 + Math.min(...all(o.b).map(m => cost(moved(o.b, m)))) * .3 }))
+        .sort((a, b) => a.v - b.v);
+      const best = level === 0 && Math.random() < .25 ? pick(options.slice(0, 12)).m : options[0].m;
       const next = apply(s, ...best);
       // memoria corta para no repetir posiciones
       next.history = [...history];

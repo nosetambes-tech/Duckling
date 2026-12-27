@@ -1,40 +1,55 @@
 // Menú de inicio y pantalla común de los juegos de tablero
 (() => {
-  const TILES = [['ajedrez', '♞', 'Ajedrez'], ['chinas', '✡', 'Damas chinas'], ['backgammon', '🎲', 'Backgammon'],
-    ['damas', '⛂', 'Damas internacionales'], ['quoridor', '🧱', 'Quoridor'], ['go', '⚫', 'Go'], ['naval', '🚢', 'Batalla naval']];
+  const svg = body => `<svg viewBox="0 0 100 100">${body}</svg>`;
+  const board = (dark, light) => rect(8, 8, 84, 84, light, 'rx="10"') + [0, 1, 2, 3].flatMap(r => [0, 1, 2, 3].map(c => (r + c) % 2 ? rect(8 + c * 21, 8 + r * 21, 21, 21, dark) : '')).join('');
+  // Íconos dibujados: [clave, nombre, color 1, color 2, dibujo]
+  const TILES = [
+    ['ajedrez', 'Ajedrez', '#8fbf55', '#4c7a2a', '<path d="M28 78c0-16 18-22 19-33l-17 10-10-10 18-24 3-11 9 9c19 3 28 22 24 59z" fill="url(#white)" stroke="#333" stroke-width="3" stroke-linejoin="round"/><circle cx="46" cy="32" r="3" fill="#222"/>' + rect(20, 78, 62, 12, 'url(#white)', 'rx="5" stroke="#333" stroke-width="3"')],
+    ['chinas', 'Damas chinas', '#e0685c', '#8e2a23', [[50,18,'gold'],[37,40,'blue'],[63,40,'blue'],[24,62,'red'],[50,62,'white'],[76,62,'red'],[37,83,'white'],[63,83,'white']].map(([x,y,c]) => disc(x, y, 12, c)).join('')],
+    ['backgammon', 'Backgammon', '#2f8f6c', '#10493a', '<path d="M8 92L22 20l14 72zM36 92L50 34l14 58z" fill="#e9dcc0"/><path d="M64 92l14-72 14 72z" fill="#b4472f"/>' + rect(34, 24, 40, 40, 'url(#white)', 'rx="9" transform="rotate(14 54 44)"') + [[46,35],[54,44],[62,53]].map(([x,y]) => circle(x, y, 4, '#222')).join('')],
+    ['damas', 'Damas internacionales', '#b58352', '#66401f', board('#8a5a2b', '#f0d9b5') + disc(36, 62, 22, 'black') + disc(64, 36, 22, 'white') + text(64, 37, '♛', 26, 'url(#gold)')],
+    ['quoridor', 'Quoridor', '#d9a03c', '#8a5a12', board('#e8dcc0', '#fbf5e6') + rect(12, 46, 56, 9, 'url(#wood)', 'rx="4"') + rect(63, 30, 9, 58, 'url(#wood)', 'rx="4"') + disc(38, 28, 13, 'black') + disc(38, 74, 13, 'white')],
+    ['go', 'Go', '#6d7580', '#2b3038', rect(8, 8, 84, 84, 'url(#goban)', 'rx="10"') + '<path d="M29 8v84M50 8v84M71 8v84M8 29h84M8 50h84M8 71h84" stroke="#4a3510" stroke-width="2"/>' + disc(29, 50, 13, 'black') + disc(50, 29, 13, 'black') + disc(50, 50, 13, 'white') + disc(71, 71, 13, 'black') + disc(71, 50, 13, 'white')],
+    ['naval', 'Batalla naval', '#3b8fd0', '#123f6d', '<path d="M8 62h84L78 82H24z" fill="url(#steel)" stroke="#1d232b" stroke-width="3"/>' + rect(34, 46, 30, 16, 'url(#steel)', 'rx="3" stroke="#1d232b" stroke-width="3"') + rect(46, 28, 8, 18, '#444') + disc(78, 24, 12, 'black') + '<path d="M82 14l6-8" stroke="#ffd60a" stroke-width="4" stroke-linecap="round"/><path d="M6 88q11-8 22 0t22 0 22 0 22 0" fill="none" stroke="#bfe4ff" stroke-width="4"/>']
+  ];
+  const NAMES = ['Fácil', 'Medio', 'Difícil'];
+  let level = read('dificultad', 1);
   let id = null, data, ui = { sel: -1 }, timer = null;
   const home = $('home');
   const g = () => GAMES[id];
   const cpuTurn = () => data.mode === 'cpu' && g().turn(data.state) === 1;
   const persist = () => write('juego-' + id, data);
 
-  function start(mode = $('vs').value) {
+  function start(mode = $('vs').value, lv = level) {
     clearTimeout(timer); timer = null;
-    data = { mode, state: g().setup(), past: [] };
+    data = { mode, level: lv, state: g().setup() };
     ui = { sel: -1, dir: 'h' };
     $('cover').classList.remove('on');
     persist(); draw(); schedule();
   }
 
   function draw() {
-    const game = g(), s = data.state, end = game.over(s);
-    ui.cpu = data.mode === 'cpu';
+    const game = g(), s = data.state, end = game.over(s), cpu = data.mode === 'cpu';
+    ui.cpu = cpu;
     $('g-title').textContent = game.title;
     $('g-help').textContent = game.help;
-    const who = data.mode === 'cpu' ? (cpuTurn() ? 'Pensando…' : 'Tu turno') : 'Turno: ' + game.players[game.turn(s)];
-    $('g-status').textContent = end || (s.msg ? s.msg + ' · ' : '') + who;
+    for (const p of [0, 1]) {
+      const name = !cpu ? game.players[p] : p ? 'Ordenador · ' + NAMES[data.level] : 'Tú';
+      const active = !end && game.turn(s) === p;
+      $('p' + p).className = 'card-player' + (active ? ' on' : '');
+      $('p' + p).innerHTML = svg(disc(50, 46, 40, game.chip[p])).repeat(1) + `<div><b>${name}</b><small>${game.info(s, p)}</small></div>` + (active ? `<em>${cpuTurn() ? 'Pensando…' : 'Juega'}</em>` : '');
+    }
+    $('g-status').textContent = end || s.msg || '';
     const view = game.svg(s, ui);
     $('g-board').setAttribute('viewBox', view.box);
     $('g-board').innerHTML = view.body;
     const buttons = cpuTurn() ? [] : [...(game.buttons?.(s, ui) || [])];
-    if (!game.noUndo && data.past.length) buttons.push(['undo', '↶ Deshacer']);
     if (end) buttons.push(['again', 'Jugar otra vez']);
     $('g-buttons').innerHTML = buttons.map(([key, label]) => `<button data-b="${key}">${label}</button>`).join('');
   }
 
   function commit(next) {
     const before = data.state, game = g();
-    if (!game.noUndo) data.past = [...data.past.slice(-60), before];
     data.state = next; ui.sel = -1;
     persist(); draw();
     if (game.handoff && data.mode === 'two' && next.turn !== before.turn && !game.over(next)) {
@@ -52,7 +67,7 @@
     timer = setTimeout(() => {
       timer = null;
       if (!$('play').classList.contains('on') || !cpuTurn()) return;
-      commit(g().ai(data.state));
+      commit(g().ai(data.state, data.level));
     }, 700);
   }
 
@@ -63,7 +78,7 @@
     const saved = read('juego-' + id, null);
     open('play');
     $('cover').classList.remove('on');
-    if (saved && saved.mode === $('vs').value && !g().over(saved.state)) {
+    if (saved && saved.mode === $('vs').value && (saved.mode === 'two' || saved.level === level) && !g().over(saved.state)) {
       data = saved; ui = { sel: -1, dir: 'h' }; draw(); schedule();
       if (g().handoff && data.mode === 'two' && data.state.started) {
         $('g-board').innerHTML = '';
@@ -82,21 +97,24 @@
   $('g-buttons').onclick = e => {
     const key = e.target.dataset.b;
     if (!key) return;
-    if (key === 'again') return start(data.mode);
-    if (key === 'undo') {
-      clearTimeout(timer); timer = null;
-      do { data.state = data.past.pop(); } while (data.past.length && cpuTurn());
-      ui.sel = -1; persist(); draw(); return schedule();
-    }
+    if (key === 'again') return start(data.mode, data.level);
     const next = g().press(data.state, key, ui);
     if (!next) return draw();
-    if (key === 'size' || key === 'shuffle') { data.state = next; data.past = []; persist(); draw(); }
+    if (key === 'size' || key === 'shuffle') { data.state = next; persist(); draw(); }
     else commit(next);
   };
-  $('g-new').onclick = () => { if (confirm('¿Empezar una partida nueva?')) start(data.mode); };
+  $('g-new').onclick = () => { if (confirm('¿Empezar una partida nueva?')) start(data.mode, data.level); };
   $('cover-ok').onclick = () => { $('cover').classList.remove('on'); draw(); };
 
-  $('tiles').innerHTML = TILES.map(([key, icon, name]) => `<button data-g="${key}"><i>${icon}</i>${name}</button>`).join('');
+  $('tiles').innerHTML = TILES.map(([key, name, a, b, art]) => `<button data-g="${key}" style="--a:${a};--b:${b}">${svg(art)}<span>${name}</span></button>`).join('');
+  const markLevel = () => document.querySelectorAll('[data-l]').forEach(b => b.classList.toggle('chosen', +b.dataset.l === level));
+  $('levels').onclick = e => {
+    if (!e.target.dataset.l) return;
+    level = +e.target.dataset.l; write('dificultad', level); markLevel();
+    // en ajedrez la dificultad fija el nivel de Stockfish (se puede afinar en Ajustes)
+    settings.level = [1320, 2000, 3200][level]; remember(); render();
+  };
+  markLevel();
   $('tiles').onclick = e => { const b = e.target.closest('[data-g]'); if (b) openGame(b.dataset.g); };
   $('vs').value = read('vs', 'cpu');
   $('vs').onchange = () => write('vs', $('vs').value);

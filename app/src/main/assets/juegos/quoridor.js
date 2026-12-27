@@ -56,42 +56,57 @@
     over: s => s.pos[0][0] === 0 ? 'Gana el blanco' : s.pos[1][0] === 8 ? 'Gana el negro' : null,
     buttons(s, ui) { return [['dir', ui.dir === 'v' ? 'Muro: vertical ┃' : 'Muro: horizontal ━']]; },
     press(s, id, ui) { ui.dir = ui.dir === 'v' ? 'h' : 'v'; },
+    info: (s, p) => `Muros ${s.left[p]} · a ${distance(s, p)} pasos`,
+    chip: ['white', 'black'],
     svg(s) {
       const S = 110, G = 16, at = i => i * (S + G);
-      let out = rect(-10, -10, 1138, 1138, 'var(--dark)');
+      let out = rect(-36, -36, 1190, 1190, 'url(#wood)', 'rx="26"') + rect(-10, -10, 1138, 1138, '#2b1a0c', 'rx="14"');
+      out += rect(0, -30, 1118, 14, '#222', 'rx="7" opacity=".7"') + rect(0, 1134, 1118, 14, '#fff', 'rx="7" opacity=".7"');
       const list = steps(s);
       for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) {
-        out += `<g data-c="m,${r},${c}">` + rect(at(c), at(r), S, S, 'var(--light)', 'rx="10"');
-        if (list.some(([y, x]) => y === r && x === c)) out += circle(at(c)+55, at(r)+55, 18, '#0005');
-        for (const p of [0, 1]) if (s.pos[p][0] === r && s.pos[p][1] === c) out += circle(at(c)+55, at(r)+55, 42, p ? '#222' : '#fff', 'stroke="#e0a92a" stroke-width="7"');
+        out += `<g data-c="m,${r},${c}">` + rect(at(c), at(r), S, S, 'var(--light)', 'rx="14"') + rect(at(c), at(r)+S-10, S, 10, '#0002', 'rx="5"');
+        if (list.some(([y, x]) => y === r && x === c)) out += circle(at(c)+55, at(r)+55, 22, '#2fd48a', 'stroke="#0005" stroke-width="3"');
+        for (const p of [0, 1]) if (s.pos[p][0] === r && s.pos[p][1] === c) out += disc(at(c)+55, at(r)+52, 42, p ? 'black' : 'white') + circle(at(c)+55, at(r)+52, 20, 'url(#gold)');
         out += '</g>';
       }
       for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) out += `<g data-c="w,${r},${c}">` + circle(at(c)+S+G/2, at(r)+S+G/2, 36, 'transparent') + circle(at(c)+S+G/2, at(r)+S+G/2, 7, '#fff5') + '</g>';
-      for (const [o, r, c] of s.walls) out += o === 'h' ? rect(at(c), at(r)+S, S*2+G, G, '#ffb02e', 'rx="6"') : rect(at(c)+S, at(r), G, S*2+G, '#ffb02e', 'rx="6"');
-      return { box: '-10 -10 1138 1138', body: out };
+      for (const [o, r, c] of s.walls) {
+        const [x, y, w, h] = o === 'h' ? [at(c), at(r)+S-2, S*2+G, G+4] : [at(c)+S-2, at(r), G+4, S*2+G];
+        out += rect(x, y+6, w, h, '#0007', 'rx="8"') + rect(x, y, w, h, 'url(#gold)', 'rx="8" stroke="#6b4308" stroke-width="2"');
+      }
+      return { box: '-36 -36 1190 1190', body: out };
     },
     click(s, id, ui) {
       const [kind, r, c] = id.split(',');
       if (kind === 'm') return steps(s).some(([y, x]) => y === +r && x === +c) ? walk(s, [+r, +c]) : null;
       if (canWall(s, ui.dir || 'h', +r, +c)) return wall(s, ui.dir || 'h', +r, +c);
     },
-    ai(s) {
-      const me = s.turn, opp = 1 - me;
-      const value = t => distance(t, opp) - distance(t, me);
-      let best = null, top = -Infinity;
-      for (const to of steps(s)) {
-        const t = walk(s, to), v = to[0] === goalRow(me) ? 1000 : value(t) + Math.random() * .2;
-        if (v > top) { top = v; best = t; }
-      }
-      if (s.left[me] && top < 1000 && distance(s, opp) <= distance(s, me) + 1) {
-        const now = value(s);
+    ai(s, level = 1) {
+      const goalMove = steps(s).find(to => to[0] === goalRow(s.turn));
+      if (goalMove) return walk(s, goalMove);
+      const value = (t, p) => distance(t, 1 - p) - distance(t, p) + (t.left[p] - t.left[1 - p]) * .35;
+      // Jugadas candidatas: pasos y muros que alargan el camino del rival
+      function options(t) {
+        const me = t.turn, out = steps(t).map(to => walk(t, to));
+        if (!t.left[me]) return out;
+        const far = distance(t, 1 - me);
         for (const o of ['h', 'v']) for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
-          if (!canWall(s, o, r, c)) continue;
-          const t = wall(s, o, r, c), v = value(t) - .6 + Math.random() * .2;
-          if (value(t) - now >= 2 && v > top) { top = v; best = t; }
+          if (!canWall(t, o, r, c)) continue;
+          const n = wall(t, o, r, c);
+          if (distance(n, 1 - me) > far) out.push(n);
         }
+        return out;
       }
-      return best;
+      const me = s.turn;
+      if (level === 0) {
+        const moves = steps(s).map(to => walk(s, to));
+        return Math.random() < .4 ? pick(moves) : moves.sort((a, b) => distance(a, me) - distance(b, me))[0];
+      }
+      let ranked = options(s).map(t => ({ t, v: value(t, me) + Math.random() * .2 })).sort((a, b) => b.v - a.v);
+      if (level === 2) ranked = ranked.slice(0, 16).map(({ t }) => ({
+        t, v: Math.min(...options(t).map(r => r.pos[1 - me][0] === goalRow(1 - me) ? -1000 : value(r, me))) - distance(t, me) * .1 + Math.random() * .05
+      })).sort((a, b) => b.v - a.v);
+      return ranked[0].t;
     }
   };
 })();

@@ -20,7 +20,7 @@ function piece(p) {
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
 
-const SWITCHES = { evalbar: 'Barra de evaluación', comments: 'Comentarios de movimientos', computer: 'Ordenador (mejor línea)', hints: 'Pistas', suggest: 'Flechas de sugerencias', threats: 'Flechas de amenazas', takeback: 'Retroceso de jugadas' };
+const SWITCHES = { evalbar: 'Barra de evaluación', comments: 'Comentarios de movimientos', computer: 'Ordenador (mejor línea)', hints: 'Pistas', suggest: 'Flechas de sugerencias', threats: 'Flechas de amenazas' };
 const CONTROLS = { '🚀 Bala': ['1+0', '1+1', '2+1'], '⚡ Blitz': ['3+0', '3+2', '5+0'], '⏱ Rápida': ['10+0', '10+5', '15+10'], '∞ Sin reloj': ['0+0'] };
 // [casillas claras, casillas oscuras, botones]
 const COLORS = {
@@ -36,7 +36,7 @@ function markColor() {
 const tcName = tc => { const [m, i] = tc.split('+').map(Number); return !m ? 'Sin reloj' : i ? m + ' + ' + i : m + ' min'; };
 
 let settings = { level: 3200, think: '1500', theme: 'original', color: 'verde', icon: 'clasico', side: 'w', mode: 'cpu', tc: '10+0',
-  evalbar: true, comments: true, computer: false, hints: true, suggest: false, threats: false, takeback: true, ...read('settings', {}) };
+  evalbar: true, comments: true, computer: false, hints: true, suggest: false, threats: false, ...read('settings', {}) };
 let game, evals, running = null, sel = -1, view = null, hint = null, flipped = false;
 let drawing = false, dragFrom = -1, tickAt = Date.now();
 
@@ -144,11 +144,9 @@ function renderInfo() {
   $('rival').textContent = game.mode === 'two' ? 'En persona' : max ? 'Máximo' : 'Ordenador';
   $('elo').textContent = game.mode === 'two' ? '2 jugadores' : settings.level;
   $('hint').disabled = !settings.hints;
-  $('undo').disabled = !settings.takeback || !game.moves.length;
   $('resign').disabled = !!over() || !game.moves.length;
-  $('current').textContent = n ? Math.ceil(n / 2) + (n % 2 ? '. ' : '… ') + game.moves[n - 1].san : 'Inicio';
   const strip = $('strip');
-  strip.innerHTML = game.moves.map((m, i) => (i % 2 ? '' : `<em>${i / 2 + 1}.</em>`) + `<span data-n="${i + 1}" class="${i + 1 === n ? 'on' : ''}">${m.san}</span>`).join('');
+  strip.innerHTML = game.moves.map((m, i) => (i % 2 ? '' : `<em>${i / 2 + 1}.</em>`) + `<span class="${i + 1 === n ? 'on' : ''}">${m.san}</span>`).join('');
   strip.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
 
@@ -430,14 +428,6 @@ $('draw').onclick = () => { drawing = !drawing; dragFrom = -1; sel = -1; $('draw
 $('clear').onclick = () => { game.arrows = []; dragFrom = -1; save(); renderBoard(); renderArrows(); };
 $('flip').onclick = () => { flipped = !flipped; save(); render(); };
 
-function goTo(n) {
-  view = n >= game.moves.length ? null : Math.max(0, n);
-  sel = -1; hint = null; render();
-}
-$('prev').onclick = () => goTo(ply() - 1);
-$('next').onclick = () => goTo(ply() + 1);
-$('strip').onclick = e => { if (e.target.dataset.n) goTo(+e.target.dataset.n); };
-
 $('resign').onclick = () => {
   if (!confirm('¿Seguro que quieres rendirte?')) return;
   const loser = game.mode === 'cpu' ? game.side : live().turn;
@@ -449,17 +439,6 @@ $('hint').onclick = () => {
   const e = evals[game.moves.length];
   if (e) { hint = e.best; renderArrows(); } else $('msg').textContent = 'Analizando, intenta en un segundo…';
 };
-$('undo').onclick = () => {
-  cancel();
-  do {
-    if (!game.moves.length) break;
-    game.moves.pop(); game.history.pop();
-  } while (game.mode === 'cpu' && live().turn !== game.side);
-  evals.length = Math.min(evals.length, game.moves.length + 1);
-  game.ended = null; game.arrows = []; view = null;
-  save(); render(); pump();
-};
-
 send('setoption name Threads value ' + Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)));
 send('setoption name Hash value 64');
 applyLook();

@@ -91,32 +91,43 @@
       return legal(s).length ? [] : [['pass', 'Sin jugadas: pasar']];
     },
     press: (s, id) => id === 'roll' ? roll(s) : pass(s),
+    info: (s, p) => {
+      let pips = s.bar[p] * 25;
+      for (let r = 0; r < 24; r++) pips += count(s, p, r) * (r + 1);
+      return `Faltan ${pips} pasos · fuera ${s.off[p]}`;
+    },
+    chip: ['white', 'black'],
     svg(s, ui) {
       const p = s.turn, list = legal(s);
       const sel = ui.sel, targets = list.filter(m => m.from === sel).map(m => m.to);
-      const color = q => q ? '#33302d' : '#f7f5ee';
-      let out = rect(0, 0, 1000, 1000, 'var(--light)') + rect(462, 0, 76, 1000, '#0004');
+      const color = q => q ? 'black' : 'white';
+      let out = rect(-28, -28, 1057, 1056, 'url(#wood)', 'rx="22"') + rect(0, 0, 1001, 1000, 'url(#felt)') + rect(462, -28, 76, 1056, 'url(#wood)');
       for (let i = 0; i < 24; i++) {
         const top = i >= 12, col = top ? i - 12 : 11 - i;
         const x = col * 77 + (col >= 6 ? 77 : 0), r = p ? 23 - i : i;
-        const mine = sel === r, target = targets.includes(r);
+        const target = targets.includes(r);
         out += `<g data-c="${r}">` + rect(x, top ? 0 : 500, 77, 500, 'transparent');
-        out += `<polygon points="${x+4},${top ? 0 : 1000} ${x+73},${top ? 0 : 1000} ${x+38},${top ? 420 : 580}" fill="${i % 2 ? 'var(--dark)' : '#8886'}"/>`;
-        const n = Math.abs(s.pts[i]), q = s.pts[i] < 0 ? 1 : 0;
-        for (let k = 0; k < Math.min(n, 5); k++) out += circle(x+38, top ? 38 + k*74 : 962 - k*74, 35, color(q), 'stroke="#0009" stroke-width="3"');
-        if (n > 5) out += text(x+38, top ? 334 : 666, n, 34, q ? '#fff' : '#222');
-        if (mine) out += circle(x+38, top ? 38 + (Math.min(n,5)-1)*74 : 962 - (Math.min(n,5)-1)*74, 38, 'none', 'stroke="#ffd60a" stroke-width="7"');
-        if (target) out += circle(x+38, top ? 450 : 550, 22, '#2fd48a', 'stroke="#000" stroke-width="3"');
+        out += `<polygon points="${x+5},${top ? 0 : 1000} ${x+72},${top ? 0 : 1000} ${x+38},${top ? 430 : 570}" fill="${i % 2 ? '#e9dcc0' : '#b4472f'}"/>`;
+        const n = Math.abs(s.pts[i]), q = s.pts[i] < 0 ? 1 : 0, shown = Math.min(n, 5);
+        for (let k = 0; k < shown; k++) out += disc(x+38, top ? 38 + k*73 : 958 - k*73, 35, color(q));
+        if (n > 5) out += text(x+38, top ? 330 : 666, n, 34, q ? '#fff' : '#222');
+        if (sel === r && n) out += circle(x+38, top ? 38 + (shown-1)*73 : 958 - (shown-1)*73, 40, 'none', 'stroke="#ffd60a" stroke-width="7"');
+        if (target) out += circle(x+38, top ? 455 : 545, 22, '#2fd48a', 'stroke="#fff" stroke-width="4"');
         out += '</g>';
       }
-      // barra (fichas comidas) y fichas retiradas
       out += `<g data-c="24">` + rect(462, 300, 76, 180, 'transparent');
-      for (const q of [0, 1]) if (s.bar[q]) out += circle(500, q ? 340 : 440, 34, color(q), `stroke="${sel === 24 && q === p ? '#ffd60a' : '#000'}" stroke-width="${sel === 24 && q === p ? 7 : 3}"`) + text(500, q ? 340 : 440, s.bar[q], 30, q ? '#fff' : '#222');
+      for (const q of [0, 1]) if (s.bar[q]) out += disc(500, q ? 340 : 440, 33, color(q), sel === 24 && q === p ? 'style="stroke:#ffd60a;stroke-width:7"' : '') + text(500, q ? 340 : 440, s.bar[q], 30, q ? '#fff' : '#222');
       out += '</g>';
-      out += `<g data-c="-1">` + rect(0, 1010, 1000, 90, targets.includes(-1) ? '#2fd48a' : '#0005', 'rx="12"') + text(500, 1055, `Fuera · blancas ${s.off[0]} · negras ${s.off[1]}`, 34) + '</g>';
+      out += `<g data-c="-1">` + rect(0, 1045, 1001, 90, targets.includes(-1) ? '#2fd48a' : '#0006', 'rx="16"') + text(500, 1090, targets.includes(-1) ? 'Toca aquí para sacar la ficha' : 'Zona de salida', 34) + '</g>';
       const dice = s.dice.length ? s.dice : s.shown;
-      dice.forEach((d, k) => { const x = 500 + (k - (dice.length - 1) / 2) * 84; out += rect(x-36, 514, 72, 72, '#fff', 'rx="14" stroke="#000" stroke-width="3"') + text(x, 551, d, 46, '#111'); });
-      return { box: '0 0 1001 1100', body: out };
+      const PIPS = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
+      dice.forEach((d, k) => {
+        const x = 500 + (k - (dice.length - 1) / 2) * 92, used = !s.dice.length;
+        out += `<g opacity="${used ? .5 : 1}">` + rect(x-39, 468, 78, 78, '#0006', 'rx="16"') + rect(x-39, 461, 78, 78, 'url(#white)', 'rx="16" stroke="#0007" stroke-width="2"');
+        for (const n of PIPS[d]) out += circle(x - 20 + n % 3 * 20, 480 + (n / 3 | 0) * 20, 8, '#1c1a18');
+        out += '</g>';
+      });
+      return { box: '-28 -28 1057 1170', body: out };
     },
     click(s, id, ui) {
       const r = +id, list = legal(s);
@@ -124,12 +135,26 @@
       if (m) return move(s, m);
       ui.sel = list.some(m => m.from === r) ? r : undefined;
     },
-    ai(s) {
+    ai(s, level = 1) {
       if (!s.dice.length) return roll(s);
       const all = plans(s);
       if (!all[0].path.length) return pass(s);
-      const best = all.map(o => [value(o.end, s.turn), o]).sort((a, b) => b[0] - a[0])[0][1];
-      return move(s, best.path[0]);
+      const me = s.turn;
+      let ranked = all.map(o => ({ o, v: value(o.end, me) + Math.random() * [0, 20, 1][level] })).sort((a, b) => b.v - a.v);
+      // Difícil: calcula la respuesta del rival para cada uno de los 21 lanzamientos posibles
+      if (level === 2 && s.dice.length > 1) {
+        ranked = ranked.slice(0, 5).map(({ o }) => {
+          let total = 0;
+          for (let a = 1; a <= 6; a++) for (let b = a; b <= 6; b++) {
+            const reply = plans({ ...clone(o.end), turn: 1 - me, dice: a === b ? [a, a, a, a] : [a, b] });
+            const worst = reply.map(x => [value(x.end, 1 - me), x.end]).reduce((best, x) => x[0] > best[0] ? x : best);
+            total += value(worst[1], me) * (a === b ? 1 : 2);
+          }
+          return { o, v: total / 36 };
+        }).sort((a, b) => b.v - a.v);
+      }
+      const choice = level === 0 && Math.random() < .7 ? pick(all) : ranked[0].o;
+      return move(s, choice.path[0]);
     }
   };
 })();

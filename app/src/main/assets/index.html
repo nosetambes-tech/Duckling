@@ -16,23 +16,25 @@
   <div class="player"><div id="avatar"></div><div><b id="rival">Máximo</b> <span id="elo">3200</span><div id="msg"></div></div><time id="clock-top"></time></div>
   <div id="boardwrap"><div id="board"></div><svg id="arrows" viewBox="0 0 800 800"></svg></div>
   <div class="player mine"><div id="draw-tools"><button id="draw">✎ Flechas</button><button id="clear">Borrar</button><button id="flip">Girar</button></div><time id="clock-bottom"></time></div>
-  <div id="nav"><button id="prev">‹</button><span id="current"></span><button id="next">›</button></div>
   <footer>
     <button id="open-options"><i>☰</i>Opciones</button><button id="resign"><i>⚑</i>Rendirse</button>
-    <button id="hint"><i>✦</i>Pista</button><button id="undo"><i>↶</i>Deshacer</button>
+    <button id="hint"><i>✦</i>Pista</button>
   </footer>
 </main>
 
 <div class="screen on" id="home">
   <header class="top"><span></span><h1><img id="home-logo" src="logo_clasico.png" alt="">Duckling Juegos</h1><button class="ico" id="home-settings" aria-label="Ajustes">⚙</button></header>
+  <div class="seg" id="levels"><button data-l="0">Fácil</button><button data-l="1">Medio</button><button data-l="2">Difícil</button></div>
   <div id="tiles"></div>
   <label class="field">Modo (excepto ajedrez)<select id="vs"><option value="cpu">Contra el ordenador</option><option value="two">2 jugadores, un teléfono</option></select></label>
 </div>
 
 <div class="screen" id="play">
-  <header class="top"><button class="ico back">←</button><h2 id="g-title"></h2><button class="ico" id="g-new" aria-label="Nueva partida">↻</button></header>
-  <div id="g-status"></div>
+  <header class="top"><button class="ico back" aria-label="Menú">←</button><h2 id="g-title"></h2><button class="ico" id="g-new" aria-label="Nueva partida">↻</button></header>
+  <div class="card-player" id="p1"></div>
   <svg id="g-board"></svg>
+  <div class="card-player" id="p0"></div>
+  <div id="g-status"></div>
   <div id="g-buttons"></div>
   <p id="g-help"></p>
   <div id="cover"><h2 id="cover-text"></h2><button class="wide green" id="cover-ok">Estoy listo</button></div>

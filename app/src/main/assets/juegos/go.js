@@ -80,21 +80,28 @@
       if (id === 'pass') return pass(s);
       if (!s.seen.length || confirm('¿Cambiar tamaño y empezar de nuevo?')) return this.setup(s.n === 9 ? 13 : 9);
     },
+    info: (s, p) => {
+      const on = s.b.filter(v => v === p + 1).length;
+      return `${on} piedras` + (p ? ' · komi 7,5' : '');
+    },
+    chip: ['black', 'white'],
     svg(s) {
-      const n = s.n, step = 1000 / n, at = i => step / 2 + i * step;
-      let out = rect(0, 0, 1000, 1000, '#dcb35c', 'rx="16"');
-      for (let k = 0; k < n; k++) out += `<path d="M${at(0)} ${at(k)}H${at(n-1)}M${at(k)} ${at(0)}V${at(n-1)}" stroke="#4a3510" stroke-width="3"/>`;
+      const n = s.n, step = 940 / n, at = i => 30 + step / 2 + i * step;
+      let out = rect(0, 0, 1000, 1000, 'url(#goban)', 'rx="20" stroke="#7a521f" stroke-width="10"');
+      for (let k = 1; k < 12; k++) out += `<path d="M10 ${k*83}C300 ${k*83-22} 600 ${k*83+26} 990 ${k*83-6}" fill="none" stroke="#8a5a20" stroke-width="3" opacity=".18"/>`;
+      for (let k = 0; k < n; k++) out += `<path d="M${at(0)} ${at(k)}H${at(n-1)}M${at(k)} ${at(0)}V${at(n-1)}" stroke="#3f2b0c" stroke-width="3"/>`;
+      for (const r of [2, n >> 1, n - 3]) for (const c of [2, n >> 1, n - 3]) out += circle(at(c), at(r), 7, '#3f2b0c');
       s.b.forEach((v, i) => {
         const x = at(i % n), y = at(i / n | 0);
         out += `<g data-c="${i}">` + rect(x - step/2, y - step/2, step, step, 'transparent');
-        if (v) out += circle(x, y, step * .46, v === 1 ? '#161616' : '#f6f4ee', 'stroke="#0008" stroke-width="2"');
-        if (s.last === i) out += circle(x, y, step * .16, '#e5484d');
+        if (v) out += disc(x, y - 2, step * .45, v === 1 ? 'black' : 'white');
+        if (s.last === i) out += circle(x, y - 2, step * .14, '#e5484d');
         out += '</g>';
       });
-      return { box: '0 0 1000 1000', body: out };
+      return { box: '-6 -6 1012 1012', body: out };
     },
     click: (s, id) => play(s, +id),
-    ai(s) {
+    ai(s, level = 1) {
       const color = s.turn + 1, n = s.n;
       const moves = [];
       for (let i = 0; i < n*n; i++) if (!s.b[i] && !isEye(s.b, n, i, color)) {
@@ -103,14 +110,15 @@
       }
       const [b, w] = score(s.b, n);
       if (!moves.length || (s.passes && (color === 1 ? b > w : w > b))) return pass(s);
-      const deadline = Date.now() + 1800;
+      if (level === 0 && Math.random() < .5) return pick(moves).t;
+      const deadline = Date.now() + [120, 900, 3500][level];
       do {
         for (const m of moves) { m.runs++; if (playout(m.t.b, n, 3 - color) === color) m.wins++; if (Date.now() > deadline) break; }
       } while (Date.now() < deadline);
       const rate = m => {
         const r = m.i / n | 0, c = m.i % n, edge = Math.min(r, c, n-1-r, n-1-c);
         const captured = s.b.filter(v => v === 3 - color).length - m.t.b.filter(v => v === 3 - color).length;
-        const selfAtari = group(m.t.b, n, m.i), libs = new Set(selfAtari.stones.flatMap(x => neighbours(n)[x]).filter(x => !m.t.b[x])).size;
+        const own = group(m.t.b, n, m.i), libs = new Set(own.stones.flatMap(x => neighbours(n)[x]).filter(x => !m.t.b[x])).size;
         return (m.runs ? m.wins / m.runs : 0) + captured * .12 - (libs < 2 && !captured ? .3 : 0) - (edge === 0 ? .08 : 0) + (edge === 2 ? .03 : 0);
       };
       return moves.map(m => [rate(m), m]).sort((a, b) => b[0] - a[0])[0][1].t;

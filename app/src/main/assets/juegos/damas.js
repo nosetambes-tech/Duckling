@@ -83,23 +83,26 @@
     },
     turn: s => s.turn,
     over: s => !moves(s).length ? 'Ganan las ' + (s.turn ? 'blancas' : 'negras') : s.quiet >= 50 ? 'Tablas' : null,
+    info: (s, p) => `${s.b.filter(v => owner(v) === p).length} fichas`,
+    chip: ['white', 'black'],
     svg(s, ui) {
       const list = moves(s), targets = list.filter(m => m.from === ui.sel);
-      let out = '';
+      let out = rect(-30, -30, 1060, 1060, 'url(#wood)', 'rx="22"');
       for (let i = 0; i < 100; i++) {
         const x = i % 10 * 100, y = (i / 10 | 0) * 100, dark = ((i / 10 | 0) + i % 10) % 2;
         out += `<g data-c="${i}">` + rect(x, y, 100, 100, dark ? 'var(--dark)' : 'var(--light)');
-        if (s.last.includes(i) || ui.sel === i) out += rect(x, y, 100, 100, '#f7f76966');
+        if (s.last.includes(i) || ui.sel === i) out += rect(x, y, 100, 100, '#f7f76977');
         const p = s.b[i];
         if (p) {
-          out += circle(x+50, y+54, 38, '#0006') + circle(x+50, y+49, 38, owner(p) ? '#33302d' : '#f7f5ee', 'stroke="#0008" stroke-width="3"') + circle(x+50, y+49, 25, 'none', 'stroke="#8886" stroke-width="4"');
-          if (p > 2) out += text(x+50, y+50, '♛', 46, '#e0a92a');
-          if (ui.sel < 0 && list.some(m => m.from === i)) out += circle(x+50, y+49, 44, 'none', 'stroke="#ffe45c" stroke-width="4"');
+          if (ui.sel < 0 && list.some(m => m.from === i)) out += circle(x+50, y+50, 45, 'none', 'stroke="#ffe45c" stroke-width="5"');
+          const color = owner(p) ? 'black' : 'white', ring = owner(p) ? '#fff3' : '#0002';
+          out += disc(x+50, y+47, 39, color) + circle(x+50, y+47, 28, 'none', `stroke="${ring}" stroke-width="3"`) + circle(x+50, y+47, 18, 'none', `stroke="${ring}" stroke-width="3"`);
+          if (p > 2) out += text(x+50, y+49, '♛', 50, 'url(#gold)');
         }
-        if (targets.some(m => m.to === i)) out += circle(x+50, y+50, 16, '#0007');
+        if (targets.some(m => m.to === i)) out += circle(x+50, y+50, 18, '#2fd48a', 'stroke="#0006" stroke-width="3"');
         out += '</g>';
       }
-      return { box: '0 0 1000 1000', body: out };
+      return { box: '-30 -30 1060 1060', body: out };
     },
     click(s, id, ui) {
       const i = +id, list = moves(s);
@@ -107,10 +110,12 @@
       if (m) return apply(s, m);
       ui.sel = list.some(m => m.from === i) ? i : -1;
     },
-    ai(s) {
-      const list = moves(s).sort(() => Math.random() - .5), deadline = Date.now() + 1500;
+    ai(s, level = 1) {
+      const list = moves(s).sort(() => Math.random() - .5);
+      if (level === 0 && Math.random() < .45) return apply(s, pick(list));
+      const deadline = Date.now() + [150, 350, 2200][level], limit = [1, 4, 11][level];
       let best = list[0];
-      for (let depth = 2; depth <= 9 && Date.now() < deadline && list.length > 1; depth++) {
+      for (let depth = level ? 2 : 1; depth <= limit && Date.now() < deadline && list.length > 1; depth++) {
         let top = -Infinity, found = null;
         for (const m of list) {
           const v = -search(apply(s, m), depth - 1, -Infinity, -top, deadline);
