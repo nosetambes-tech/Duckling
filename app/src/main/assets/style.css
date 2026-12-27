@@ -102,6 +102,22 @@ body.retro time.on{background:#e6efa6;color:#122b0d}
 body.retro #fill{background:#e6efa6}
 body.retro .sq{background-image:radial-gradient(#122b0d33 25%,transparent 27%);background-size:5px 5px}
 
+#strip span{border-radius:6px;padding:1px 6px;margin-right:5px}
+#strip span.on{outline:3px solid #fff;outline-offset:-1px;background:var(--card)}
+#summary{background:#000c;justify-content:center;padding:14px}
+#summary>.dialog{display:flex;flex-direction:column;align-items:stretch;gap:12px;background:var(--bg);border:3px solid var(--ink);border-radius:18px;padding:12px 14px 16px;margin:auto;text-align:center}
+.dialog .ico{align-self:flex-end;font-size:20px;height:26px;margin-bottom:-14px}
+#sum-logo{width:64px;height:64px;align-self:center}
+#sum-title{font-size:26px}
+#sum-reason{color:var(--mute);font-size:13px;margin-top:-8px}
+#sum-stats table{width:100%;border-collapse:collapse;background:var(--card);border-radius:12px;font-size:14px}
+#sum-stats td,#sum-stats th{padding:5px 8px}
+#sum-stats td:first-child{text-align:left}
+#sum-stats i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:8px;border:1px solid var(--ink)}
+#sum-stats tr:nth-child(2) td{font-weight:700;font-size:18px}
+#sum-stats small{display:block;color:var(--mute);margin-top:6px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+body.retro #summary>.dialog{border-color:#e6efa6;border-radius:6px}
 /* ---------- Estilo dibujado a mano (también da forma al retro) ---------- */
 body{font-family:casual,'Comic Sans MS','Comic Neue',cursive}
 .wide,.seg,.card-player,#tiles button,#draw-tools button,#g-buttons button,.game button,time,#bar,select,#avatar{border:3px solid var(--ink);border-radius:255px 18px 225px 18px/18px 225px 18px 255px}
@@ -129,7 +145,7 @@ body.retro #tiles span{text-shadow:2px 2px 0 #122b0d;color:#e6efa6}
 body.retro #tiles svg,body.retro .card-player svg,body.retro #g-board{filter:none}
 body.retro #g-board{filter:drop-shadow(0 6px 0 #000a)}
 body.retro .card-player.on{border-color:#e6efa6;outline:3px solid #8fb552}
-body.retro #cover,body.retro .screen{background:radial-gradient(#2c5420 22%,transparent 24%) 0 0/8px 8px,#122b0d}
+body.retro #cover,body.retro .screen:not(#summary){background:radial-gradient(#2c5420 22%,transparent 24%) 0 0/8px 8px,#122b0d}
 /* Todos los degradados pasan a tonos verdes */
 body.retro #white stop:first-child{stop-color:#f4fbc0}body.retro #white stop:last-child{stop-color:#dce89a}
 body.retro #black stop:first-child{stop-color:#2c5420}body.retro #black stop:last-child{stop-color:#1a3a12}

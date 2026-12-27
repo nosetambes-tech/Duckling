@@ -57,21 +57,34 @@ const save = () => write('game', snapshot());
 
 // ---------- Calificación de jugadas ----------
 const win = cp => 100 / (1 + Math.exp(-0.00368 * cp));
+const GRADES = [['Mejor', '#5fd06a'], ['Excelente', '#a5d63f'], ['Buena', '#c3d9a0'], ['Regular', '#f7c631'], ['Mala', '#ff9a3d'], ['Error grave', '#ff5a47']];
+// Precisión de un jugador (0-100) según cuánto bajó su probabilidad de ganar
+function statsOf(color) {
+  const count = GRADES.map(() => 0);
+  let total = 0, rated = 0, played = 0;
+  game.moves.forEach((m, n) => {
+    if (game.history[n].turn !== color) return;
+    played++;
+    const g = grade(n);
+    if (!g) return;
+    const loss = Math.max(0, (color === 'w' ? 1 : -1) * (win(evals[n].cp) - win(evals[n + 1].cp)));
+    count[g[2]]++; rated++;
+    total += g[2] === 0 ? 100 : Math.max(0, Math.min(100, 103.17 * Math.exp(-0.04354 * loss) - 3.17));
+  });
+  return { count, rated, played, accuracy: rated ? Math.round(total / rated) : null };
+}
 function grade(n) {
   const before = evals[n], after = evals[n + 1];
   if (!before || !after) return null;
   const sign = game.history[n].turn === 'w' ? 1 : -1;
   const loss = sign * (win(before.cp) - win(after.cp));
-  if (game.moves[n].uci === before.best) return ['Mejor', '#81b64c'];
-  if (loss < 2) return ['Excelente', '#81b64c'];
-  if (loss < 5) return ['Buena', '#95b776'];
-  if (loss < 10) return ['Regular', '#f7c631'];
-  if (loss < 20) return ['Mala', '#ffa459'];
-  return ['Error grave', '#fa412d'];
+  const k = game.moves[n].uci === before.best ? 0 : loss < 2 ? 1 : loss < 5 ? 2 : loss < 10 ? 3 : loss < 20 ? 4 : 5;
+  return [...GRADES[k], k];
 }
 // Última jugada del usuario hasta la posición visible
 function judged() {
   let n = ply() - 1;
+  if (over()) return n;
   while (n >= 0 && game.mode === 'cpu' && game.history[n].turn !== game.side) n--;
   return n;
 }
@@ -107,6 +120,9 @@ function renderArrows() {
   if (settings.threats) out += threats(s).map(m => arrow(m.from, m.to, '#d9362b')).join('');
   const best = hint || (settings.suggest && !over() && (game.mode === 'two' || s.turn === game.side) ? e?.best : null);
   if (best && best.length > 3) out += arrow(squareOf(best), squareOf(best.slice(2)), '#8fce3c');
+  const n = ply(), before = evals[n - 1];
+  if (over() && n && before?.best?.length > 3 && before.best !== game.moves[n - 1].uci)
+    out += arrow(squareOf(before.best), squareOf(before.best.slice(2)), '#3fbf57');
   out += game.arrows.map(([f, t]) => arrow(f, t, '#f2a33a')).join('');
   $('arrows').innerHTML = out;
 }
@@ -139,15 +155,23 @@ function renderInfo() {
   $('c-left').innerHTML = !settings.comments || j < 0 ? '' : `${Math.floor(j / 2) + 1}. ${game.moves[j].san} <b style="color:${g ? g[1] : 'inherit'}">${g ? g[0] : 'Analizando…'}</b>`;
   $('c-right').innerHTML = g && game.moves[j].uci !== evals[j].best ? `${evals[j].bestSan} era <b style="color:#81b64c">Mejor</b>` : '';
   $('line').textContent = settings.computer && e?.pv ? 'Línea: ' + e.pv : '';
-  $('msg').textContent = !native ? 'Motor no disponible (vista previa)' : over() || (view !== null ? 'Revisando jugadas'
-    : game.mode === 'two' ? (live().turn === 'w' ? 'Juegan las blancas' : 'Juegan las negras') : myTurn() ? 'Tu turno' : 'Pensando…');
+  $('msg').textContent = !native ? 'Motor no disponible (vista previa)' : view !== null ? 'Revisando jugadas' : over() || (game.mode === 'two' ? (live().turn === 'w' ? 'Juegan las blancas' : 'Juegan las negras') : myTurn() ? 'Tu turno' : 'Pensando…');
   const max = settings.level >= 3200;
   $('rival').textContent = game.mode === 'two' ? 'En persona' : max ? 'Máximo' : 'Ordenador';
   $('elo').textContent = game.mode === 'two' ? '2 jugadores' : settings.level;
   $('hint').disabled = !settings.hints;
-  $('resign').disabled = !!over() || !game.moves.length;
+  const ended = !!over();
+  $('resign').disabled = !game.moves.length;
+  $('resign-icon').textContent = ended ? '★' : '⚑';
+  $('resign-text').textContent = ended ? 'Resumen' : 'Rendirse';
+  $('nav').style.display = ended ? '' : 'none';
+  $('current').textContent = n ? Math.ceil(n / 2) + (n % 2 ? '. ' : '… ') + game.moves[n - 1].san : 'Inicio';
   const strip = $('strip');
-  strip.innerHTML = game.moves.map((m, i) => (i % 2 ? '' : `<em>${i / 2 + 1}.</em>`) + `<span class="${i + 1 === n ? 'on' : ''}">${m.san}</span>`).join('');
+  strip.innerHTML = game.moves.map((m, i) => {
+    const g = settings.comments || ended ? grade(i) : null;
+    return (i % 2 ? '' : `<em>${i / 2 + 1}.</em>`) +
+      `<span data-n="${i + 1}" class="${i + 1 === n ? 'on' : ''}"${g ? ` style="background:${g[1]};color:#1c120b"` : ''}>${m.san}</span>`;
+  }).join('');
   strip.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
 
@@ -160,7 +184,40 @@ function renderClocks() {
   }
 }
 
-function render() { renderBoard(); renderArrows(); renderInfo(); renderClocks(); }
+function render() { renderBoard(); renderArrows(); renderInfo(); renderClocks(); checkEnd(); }
+
+// ---------- Resumen de la partida ----------
+function renderSummary() {
+  const result_ = over() || '', winner = /blancas/.test(result_) ? 'w' : /negras/.test(result_) ? 'b' : null;
+  const cpu = game.mode === 'cpu';
+  $('sum-logo').src = 'logo_' + settings.icon + '.png';
+  $('sum-title').textContent = !winner ? 'Tablas' : !cpu ? (winner === 'w' ? 'Ganan las blancas' : 'Ganan las negras')
+    : winner === game.side ? '¡Ganaste!' : 'Ganó el ordenador';
+  $('sum-reason').textContent = result_ + ' · ' + Math.ceil(game.moves.length / 2) + ' jugadas';
+  const sides = cpu ? [game.side, game.side === 'w' ? 'b' : 'w'] : ['w', 'b'];
+  const [a, b] = sides.map(statsOf);
+  const names = cpu ? ['Tú', 'Ordenador'] : ['Blancas', 'Negras'];
+  const row = (label, x, y, color) => `<tr><td>${color ? `<i style="background:${color}"></i>` : ''}${label}</td><td>${x}</td><td>${y}</td></tr>`;
+  const done = a.rated + b.rated, all = a.played + b.played;
+  $('sum-stats').innerHTML = `<table><tr><th></th><th>${names[0]}</th><th>${names[1]}</th></tr>` +
+    row('Precisión', a.accuracy === null ? '–' : a.accuracy + '%', b.accuracy === null ? '–' : b.accuracy + '%') +
+    GRADES.map(([label, color], k) => row(label, a.count[k], b.count[k], color)).join('') + '</table>' +
+    (done < all ? `<small>${native ? `Analizando… ${done} de ${all} jugadas` : 'Sin motor: no se pueden calificar las jugadas'}</small>` : '');
+}
+// Abre el resumen una sola vez al terminar la partida
+function checkEnd() {
+  if ($('summary').classList.contains('on')) return renderSummary();
+  if (game.shown || !over() || !game.moves.length || $('home').classList.contains('on')) return;
+  game.shown = true;
+  save();
+  showSummary();
+}
+function showSummary() {
+  closeAll();
+  $('sum-save').textContent = 'Guardar partida';
+  renderSummary();
+  open('summary');
+}
 
 // El reloj corre desde la primera jugada
 setInterval(() => {
@@ -169,7 +226,7 @@ setInterval(() => {
   if (!game.clock || !game.moves.length || over() || document.hidden || $('home').classList.contains('on')) return;
   const c = live().turn;
   game.clock[c] = Math.max(0, game.clock[c] - delta);
-  if (!game.clock[c]) { game.ended = 'Se acabó el tiempo: ganan las ' + (c === 'w' ? 'negras' : 'blancas'); cancel(); render(); }
+  if (!game.clock[c]) { game.ended = 'Se acabó el tiempo: ganan las ' + (c === 'w' ? 'negras' : 'blancas'); cancel(); render(); save(); pump(); }
   renderClocks();
   save();
 }, 200);
@@ -201,7 +258,7 @@ function search(type, n) {
   send('position startpos' + (n ? ' moves ' + game.moves.slice(0, n).map(m => m.uci).join(' ') : ''));
   running = { type, n, dead: false };
   const left = game.clock ? game.clock[live().turn] : Infinity;
-  const time = type === 'move' ? Math.min(+settings.think, left / 30) : Math.min(700, left / 100);
+  const time = type === 'move' ? Math.min(+settings.think, left / 30) : over() ? 500 : Math.min(700, left / 100);
   send('go movetime ' + Math.max(50, Math.round(time)));
 }
 
@@ -213,9 +270,13 @@ function pump() {
     evals[n] = { cp: !mate ? 0 : live().turn === 'w' ? -10000 : 10000, text: mate ? 'Mate' : '0.00' };
     save(); render();
   }
+  // Terminada la partida se completan todas las jugadas sin calificar
+  const missing = () => { for (let k = 0; k <= n; k++) if (!evals[k]) return k; return -1; };
+  if (end) { if (missing() >= 0) search('analysis', missing()); return; }
   if (n && !evals[n - 1]) return search('analysis', n - 1);
   if (!evals[n] && !result(game.history)) return search('analysis', n);
-  if (!end && game.mode === 'cpu' && live().turn !== game.side) search('move', n);
+  if (game.mode === 'cpu' && live().turn !== game.side) return search('move', n);
+  if (missing() >= 0) search('analysis', missing());
 }
 
 window.onEngine = line => {
@@ -314,7 +375,7 @@ function load(saved) {
   evals = data.evals || [];
   flipped = !!data.flipped;
   game = { history: data.history, moves: data.moves, side: data.side || 'w', mode: data.mode || 'cpu',
-    ended: data.ended || null, clock: data.clock || null, arrows: data.arrows || [] };
+    ended: data.ended || null, shown: !!data.shown, clock: data.clock || null, arrows: data.arrows || [] };
   view = null; tickAt = Date.now();
   send('ucinewgame');
   save(); render(); pump();
@@ -415,11 +476,28 @@ $('start').onclick = () => {
 };
 $('open-options').onclick = () => open('options');
 $('open-games').onclick = $('o-games').onclick = () => { renderGames(); open('games'); };
-$('save').onclick = () => {
+function saveGame() {
   const name = new Date().toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' }) + ' · ' + game.moves.length + ' jugadas';
-  const ok = write('games', [{ name, ...snapshot() }, ...read('games', [])]);
+  return write('games', [{ name, ...snapshot() }, ...read('games', [])]);
+}
+$('save').onclick = () => {
+  const ok = saveGame();
   closeAll(); $('msg').textContent = ok ? 'Partida guardada' : 'No se pudo guardar';
 };
+$('sum-save').onclick = () => {
+  if ($('sum-save').textContent.startsWith('✓')) return;
+  $('sum-save').textContent = saveGame() ? '✓ Guardada' : 'No se pudo guardar';
+};
+$('sum-new').onclick = () => { closeAll(); newGame(); };
+$('sum-review').onclick = () => { closeAll(); goTo(0); };
+function goTo(n) {
+  if (!over()) return; // volver atrás solo al terminar
+  view = n >= game.moves.length ? null : Math.max(0, n);
+  sel = -1; hint = null; render();
+}
+$('prev').onclick = () => goTo(ply() - 1);
+$('next').onclick = () => goTo(ply() + 1);
+$('strip').onclick = e => { if (e.target.dataset.n) goTo(+e.target.dataset.n); };
 $('copy').onclick = () => {
   const fen = toFEN(state());
   if (native) native.copy(fen); else navigator.clipboard?.writeText(fen);
@@ -430,6 +508,7 @@ $('clear').onclick = () => { game.arrows = []; dragFrom = -1; save(); renderBoar
 $('flip').onclick = () => { flipped = !flipped; save(); render(); };
 
 $('resign').onclick = () => {
+  if (over()) return showSummary();
   if (!confirm('¿Seguro que quieres rendirte?')) return;
   const loser = game.mode === 'cpu' ? game.side : live().turn;
   game.ended = 'Rendición: ganan las ' + (loser === 'w' ? 'negras' : 'blancas');

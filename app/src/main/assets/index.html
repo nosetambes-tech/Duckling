@@ -16,8 +16,9 @@
   <div class="player"><div id="avatar"></div><div><b id="rival">Máximo</b> <span id="elo">3200</span><div id="msg"></div></div><time id="clock-top"></time></div>
   <div id="boardwrap"><div id="board"></div><svg id="arrows" viewBox="0 0 800 800"></svg></div>
   <div class="player mine"><div id="draw-tools"><button id="draw">✎ Flechas</button><button id="clear">Borrar</button><button id="flip">Girar</button></div><time id="clock-bottom"></time></div>
+  <div id="nav"><button id="prev" aria-label="Jugada anterior">‹</button><span id="current"></span><button id="next" aria-label="Jugada siguiente">›</button></div>
   <footer>
-    <button id="open-options"><i>☰</i>Opciones</button><button id="resign"><i>⚑</i>Rendirse</button>
+    <button id="open-options"><i>☰</i>Opciones</button><button id="resign"><i id="resign-icon">⚑</i><span id="resign-text">Rendirse</span></button>
     <button id="hint"><i>✦</i>Pista</button>
   </footer>
 </main>
@@ -79,6 +80,18 @@
 <div class="screen" id="games">
   <header class="top"><button class="ico back">←</button><h2>Partidas guardadas</h2><span></span></header>
   <div id="list"></div>
+</div>
+
+<div class="screen" id="summary">
+  <div class="dialog">
+    <button class="ico back" aria-label="Cerrar">✕</button>
+    <img id="sum-logo" src="logo_clasico.png" alt="">
+    <h2 id="sum-title"></h2>
+    <p id="sum-reason"></p>
+    <div id="sum-stats"></div>
+    <button class="wide green" id="sum-review">★ Revisar partida</button>
+    <div class="pair"><button class="wide" id="sum-new">Nueva partida</button><button class="wide" id="sum-save">Guardar partida</button></div>
+  </div>
 </div>
 
 <div id="promo"></div>

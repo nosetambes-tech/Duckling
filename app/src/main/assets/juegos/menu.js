@@ -82,7 +82,7 @@
   }
 
   function openGame(key) {
-    if (key === 'ajedrez') { home.classList.remove('on'); return; }
+    if (key === 'ajedrez') { home.classList.remove('on'); render(); return; }
     id = key;
     clearTimeout(timer); timer = null; turnId++; note = '';
     const saved = read('juego-' + id, null);
