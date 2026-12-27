@@ -65,7 +65,7 @@ jobs:
           cmake --build "$RUNNER_TEMP/kg-host" -j"$(nproc)"
           python3 motores/probar.py katago "$RUNNER_TEMP/kg-host/katago" "$NET"
           cmake -S "$SRC" -B "$RUNNER_TEMP/kg-arm" $OPTS -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_LATEST_HOME/build/cmake/android.toolchain.cmake" \
-            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 -DANDROID_STL=c++_static
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 -DANDROID_STL=c++_static "-DCMAKE_CXX_FLAGS=-include sys/endian.h"
           cmake --build "$RUNNER_TEMP/kg-arm" -j"$(nproc)"
           "$NDKBIN/llvm-strip" "$RUNNER_TEMP/kg-arm/katago" -o "$BIN/libkatago.so"
           cp "$NET" "$DATA/go.net"
