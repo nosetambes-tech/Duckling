@@ -30,9 +30,9 @@
     if (!t) return null;
     const key = t.join('');
     if (s.seen.includes(key)) return null; // ko
-    return { ...s, b: t, turn: 1 - s.turn, passes: 0, last: i, seen: [...s.seen, key] };
+    return { ...s, b: t, turn: 1 - s.turn, passes: 0, last: i, seen: [...s.seen, key], moves: [...s.moves, i] };
   }
-  const pass = s => ({ ...s, turn: 1 - s.turn, passes: s.passes + 1, last: -1 });
+  const pass = s => ({ ...s, turn: 1 - s.turn, passes: s.passes + 1, last: -1, moves: [...s.moves, -1] });
   function score(b, n) {
     const nb = neighbours(n), total = [0, 0, 7.5], done = new Set();
     for (let i = 0; i < n*n; i++) {
@@ -68,7 +68,7 @@
   GAMES.go = {
     title: 'Go', players: ['Negras', 'Blancas'], play, pass, score,
     help: 'Rodea territorio. Gana al pasar ambos; captura las piedras muertas antes de pasar. Komi 7,5.',
-    setup: (size = 9) => ({ n: size, b: Array(size*size).fill(0), turn: 0, passes: 0, last: -1, seen: [] }),
+    setup: (size = 9) => ({ n: size, b: Array(size*size).fill(0), turn: 0, passes: 0, last: -1, seen: [], moves: [] }),
     turn: s => s.turn,
     over(s) {
       if (s.passes < 2) return null;
@@ -101,6 +101,20 @@
       return { box: '-6 -6 1012 1012', body: out };
     },
     click: (s, id) => play(s, +id),
+    engineName: 'KataGo',
+    // Máximo: KataGo con red neuronal b10c128
+    async max(s) {
+      const COLS = 'ABCDEFGHJKLMNOPQRST', n = s.n;
+      const vertex = i => i < 0 ? 'pass' : COLS[i % n] + (n - (i / n | 0));
+      const lines = [`boardsize ${n}`, 'komi 7.5', 'clear_board',
+        ...s.moves.map((m, k) => `play ${k % 2 ? 'W' : 'B'} ${vertex(m)}`), `99 genmove ${s.turn ? 'W' : 'B'}`];
+      const line = await ask('katago', lines, l => l.startsWith('=99') || l.startsWith('?99'), 90000);
+      const v = line.split(' ')[1]?.toUpperCase();
+      if (v === 'PASS') return pass(s);
+      const col = COLS.indexOf(v?.[0]), next = col < 0 ? null : play(s, (n - +v.slice(1)) * n + col);
+      if (!next) throw new Error('jugada desconocida ' + line);
+      return next;
+    },
     ai(s, level = 1) {
       const color = s.turn + 1, n = s.n;
       const moves = [];

@@ -12,7 +12,8 @@
     ['go', 'Go', '#6d7580', '#2b3038', rect(8, 8, 84, 84, 'url(#goban)', 'rx="10"') + '<path d="M29 8v84M50 8v84M71 8v84M8 29h84M8 50h84M8 71h84" stroke="#4a3510" stroke-width="2"/>' + disc(29, 50, 13, 'black') + disc(50, 29, 13, 'black') + disc(50, 50, 13, 'white') + disc(71, 71, 13, 'black') + disc(71, 50, 13, 'white')],
     ['naval', 'Batalla naval', '#3b8fd0', '#123f6d', '<path d="M8 62h84L78 82H24z" fill="url(#steel)" stroke="#1d232b" stroke-width="3"/>' + rect(34, 46, 30, 16, 'url(#steel)', 'rx="3" stroke="#1d232b" stroke-width="3"') + rect(46, 28, 8, 18, '#444') + disc(78, 24, 12, 'black') + '<path d="M82 14l6-8" stroke="#ffd60a" stroke-width="4" stroke-linecap="round"/><path d="M6 88q11-8 22 0t22 0 22 0 22 0" fill="none" stroke="#bfe4ff" stroke-width="4"/>']
   ];
-  const NAMES = ['Fácil', 'Medio', 'Difícil'];
+  const NAMES = ['Fácil', 'Medio', 'Difícil', 'Máximo'];
+  let note = '', turnId = 0;
   let level = read('dificultad', 1);
   let id = null, data, ui = { sel: -1 }, timer = null;
   const home = $('home');
@@ -21,7 +22,7 @@
   const persist = () => write('juego-' + id, data);
 
   function start(mode = $('vs').value, lv = level) {
-    clearTimeout(timer); timer = null;
+    clearTimeout(timer); timer = null; turnId++; note = '';
     data = { mode, level: lv, state: g().setup() };
     ui = { sel: -1, dir: 'h' };
     $('cover').classList.remove('on');
@@ -34,12 +35,12 @@
     $('g-title').textContent = game.title;
     $('g-help').textContent = game.help;
     for (const p of [0, 1]) {
-      const name = !cpu ? game.players[p] : p ? 'Ordenador · ' + NAMES[data.level] : 'Tú';
+      const name = !cpu ? game.players[p] : p ? 'Ordenador · ' + NAMES[data.level] + (data.level === 3 && game.engineName ? ' (' + game.engineName + ')' : '') : 'Tú';
       const active = !end && game.turn(s) === p;
       $('p' + p).className = 'card-player' + (active ? ' on' : '');
       $('p' + p).innerHTML = svg(disc(50, 46, 40, game.chip[p])).repeat(1) + `<div><b>${name}</b><small>${game.info(s, p)}</small></div>` + (active ? `<em>${cpuTurn() ? 'Pensando…' : 'Juega'}</em>` : '');
     }
-    $('g-status').textContent = end || s.msg || '';
+    $('g-status').textContent = end || note || s.msg || '';
     const view = game.svg(s, ui);
     $('g-board').setAttribute('viewBox', view.box);
     $('g-board').innerHTML = view.body;
@@ -64,17 +65,26 @@
   // El ordenador juega con una pequeña pausa para que se vea cada paso
   function schedule() {
     if (timer || !id || !$('play').classList.contains('on') || !cpuTurn() || g().over(data.state)) return;
-    timer = setTimeout(() => {
+    const mine = ++turnId;
+    timer = setTimeout(async () => {
+      const alive = () => mine === turnId && $('play').classList.contains('on') && cpuTurn();
+      const game = g(), s = data.state;
+      let next = null;
+      if (alive()) {
+        if (data.level < 3) next = game.ai(s, data.level);
+        else try { next = await game.max(s); note = ''; }
+        catch (e) { if (mine === turnId) { note = 'El motor no respondió: juega el nivel Difícil'; next = game.ai(s, 2); } }
+      }
+      if (mine !== turnId) return;
       timer = null;
-      if (!$('play').classList.contains('on') || !cpuTurn()) return;
-      commit(g().ai(data.state, data.level));
+      if (next && alive()) commit(next);
     }, 700);
   }
 
   function openGame(key) {
     if (key === 'ajedrez') { home.classList.remove('on'); return; }
     id = key;
-    clearTimeout(timer); timer = null;
+    clearTimeout(timer); timer = null; turnId++; note = '';
     const saved = read('juego-' + id, null);
     open('play');
     $('cover').classList.remove('on');
@@ -112,7 +122,9 @@
     if (!e.target.dataset.l) return;
     level = +e.target.dataset.l; write('dificultad', level); markLevel();
     // en ajedrez la dificultad fija el nivel de Stockfish (se puede afinar en Ajustes)
-    settings.level = [1320, 2000, 3200][level]; remember(); render();
+    settings.level = [1320, 2000, 2600, 3200][level];
+    if (level === 3) { settings.think = '5000'; send('setoption name Hash value 256'); }
+    remember(); render();
   };
   markLevel();
   $('tiles').onclick = e => { const b = e.target.closest('[data-g]'); if (b) openGame(b.dataset.g); };

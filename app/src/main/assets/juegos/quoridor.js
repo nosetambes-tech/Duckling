@@ -48,6 +48,19 @@
   }
   function walk(s, to) { const n = clone(s); n.pos[s.turn] = to; n.turn = 1 - s.turn; return n; }
   function wall(s, o, r, c) { const n = clone(s); n.walls.push([o, r, c]); n.left[s.turn]--; n.turn = 1 - s.turn; return n; }
+  const value = (t, p) => distance(t, 1 - p) - distance(t, p) + (t.left[p] - t.left[1 - p]) * .35;
+  // Jugadas candidatas: pasos y muros que alargan el camino del rival
+  function options(t) {
+    const me = t.turn, out = steps(t).map(to => walk(t, to));
+    if (!t.left[me]) return out;
+    const far = distance(t, 1 - me);
+    for (const o of ['h', 'v']) for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+      if (!canWall(t, o, r, c)) continue;
+      const n = wall(t, o, r, c);
+      if (distance(n, 1 - me) > far) out.push(n);
+    }
+    return out;
+  }
   GAMES.quoridor = {
     title: 'Quoridor', players: ['Blanco', 'Negro'], steps, canWall, walk, wall,
     help: 'Llega al otro lado. Toca una casilla para moverte, o un cruce para poner un muro.',
@@ -81,22 +94,44 @@
       if (kind === 'm') return steps(s).some(([y, x]) => y === +r && x === +c) ? walk(s, [+r, +c]) : null;
       if (canWall(s, ui.dir || 'h', +r, +c)) return wall(s, ui.dir || 'h', +r, +c);
     },
+    // Máximo: búsqueda alfa-beta con profundidad iterativa (unos 4 segundos)
+    max(s) {
+      const me = s.turn, deadline = Date.now() + 4000, stop = {};
+      const win = steps(s).find(to => to[0] === goalRow(me));
+      if (win) return walk(s, win);
+      function search(t, depth, a, b) {
+        const p = t.turn;
+        if (t.pos[1 - p][0] === goalRow(1 - p)) return -1000 - depth;
+        if (!depth) return value(t, p) + .4; // le toca mover: pequeña ventaja
+        if (Date.now() > deadline) throw stop;
+        const list = options(t).map(n => [value(n, p), n]).sort((x, y) => y[0] - x[0]).slice(0, depth > 2 ? 14 : 24);
+        for (const [, n] of list) {
+          const v = -search(n, depth - 1, -b, -a);
+          if (v > a) a = v;
+          if (a >= b) break;
+        }
+        return a;
+      }
+      let ranked = options(s).map(n => [value(n, me) + Math.random() * .05, n]).sort((x, y) => y[0] - x[0]);
+      let best = ranked[0][1];
+      try {
+        for (let depth = 1; depth <= 6; depth++) {
+          const scored = [];
+          let a = -Infinity;
+          for (const [, n] of ranked.slice(0, 24)) {
+            const v = -search(n, depth, -Infinity, -a + .001) - distance(n, me) * .05;
+            scored.push([v, n]);
+            a = Math.max(a, v);
+          }
+          ranked = scored.sort((x, y) => y[0] - x[0]);
+          best = ranked[0][1];
+        }
+      } catch (e) { if (e !== stop) throw e; }
+      return best;
+    },
     ai(s, level = 1) {
       const goalMove = steps(s).find(to => to[0] === goalRow(s.turn));
       if (goalMove) return walk(s, goalMove);
-      const value = (t, p) => distance(t, 1 - p) - distance(t, p) + (t.left[p] - t.left[1 - p]) * .35;
-      // Jugadas candidatas: pasos y muros que alargan el camino del rival
-      function options(t) {
-        const me = t.turn, out = steps(t).map(to => walk(t, to));
-        if (!t.left[me]) return out;
-        const far = distance(t, 1 - me);
-        for (const o of ['h', 'v']) for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
-          if (!canWall(t, o, r, c)) continue;
-          const n = wall(t, o, r, c);
-          if (distance(n, 1 - me) > far) out.push(n);
-        }
-        return out;
-      }
       const me = s.turn;
       if (level === 0) {
         const moves = steps(s).map(to => walk(s, to));

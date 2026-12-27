@@ -14,16 +14,22 @@ import android.webkit.WebView;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
 
 public class MainActivity extends Activity {
     private WebView web;
     private Process engine;
     private OutputStream input;
     private volatile String wantedIcon;
+    private final Map<String, Process> others = new HashMap<>();
 
     @Override
     protected void onCreate(Bundle state) {
@@ -72,6 +78,63 @@ public class MainActivity extends Activity {
         }
     }
 
+    private File engineDir() throws IOException {
+        File dir = new File(getFilesDir(), "engines");
+        File stamp;
+        try {
+            stamp = new File(dir, "v" + getPackageManager().getPackageInfo(getPackageName(), 0).lastUpdateTime);
+        } catch (PackageManager.NameNotFoundException e) {
+            throw new IOException(e);
+        }
+        if (!stamp.exists()) {
+            for (String file : new String[]{"scan.ini", "data/eval", "data/book", "go.net", "go.cfg"}) {
+                File target = new File(dir, file.equals("go.net") ? "go.bin.gz" : file);
+                target.getParentFile().mkdirs();
+                try (InputStream in = getAssets().open("engines/" + file);
+                     OutputStream out = new FileOutputStream(target)) {
+                    byte[] buffer = new byte[65536];
+                    int n;
+                    while ((n = in.read(buffer)) > 0) out.write(buffer, 0, n);
+                }
+            }
+            stamp.createNewFile();
+        }
+        return dir;
+    }
+
+    private Process launch(String name) throws IOException {
+        File dir = engineDir();
+        String path = getApplicationInfo().nativeLibraryDir + "/lib" + name + ".so";
+        ProcessBuilder builder;
+        if (name.equals("scan")) builder = new ProcessBuilder(path, "hub");
+        else if (name.equals("katago")) builder = new ProcessBuilder(path, "gtp", "-model", "go.bin.gz",
+                "-config", "go.cfg", "-override-config", "homeDataDir=" + dir.getAbsolutePath());
+        else if (name.equals("wildbg")) builder = new ProcessBuilder(path);
+        else throw new IOException("motor desconocido");
+        Process process = builder.directory(dir).redirectErrorStream(true).start();
+        others.put(name, process);
+        new Thread(() -> {
+            try (BufferedReader out = new BufferedReader(
+                    new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = out.readLine()) != null) {
+                    if (!line.startsWith("info")) proc(name, line);
+                }
+            } catch (IOException ignored) {
+                // se informa abajo
+            }
+            proc(name, "__dead__");
+        }).start();
+        return process;
+    }
+
+    private void proc(String name, String line) {
+        runOnUiThread(() -> {
+            if (web != null) web.evaluateJavascript(
+                    "window.onProc && onProc(" + JSONObject.quote(name) + "," + JSONObject.quote(line) + ")", null);
+        });
+    }
+
     private void call(String function, String text) {
         if (web != null) web.evaluateJavascript(function + "(" + JSONObject.quote(text) + ")", null);
     }
@@ -84,6 +147,20 @@ public class MainActivity extends Activity {
                 input.flush();
             } catch (IOException e) {
                 runOnUiThread(() -> call("onEngineError", "El motor se detuvo. Reinicia la app."));
+            }
+        }
+
+        // Motores de damas, Go y backgammon: se arrancan solo cuando se necesitan
+        @JavascriptInterface
+        public synchronized void run(String name, String line) {
+            try {
+                Process process = others.get(name);
+                if (process == null || !process.isAlive()) process = launch(name);
+                OutputStream out = process.getOutputStream();
+                out.write((line + "\n").getBytes(StandardCharsets.UTF_8));
+                out.flush();
+            } catch (IOException e) {
+                proc(name, "__dead__");
             }
         }
 
@@ -125,6 +202,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (engine != null) engine.destroy();
+        for (Process process : others.values()) process.destroy();
         web.destroy();
         web = null;
         super.onDestroy();

@@ -4,6 +4,11 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+env:
+  SCAN_REF: 7aae17e7b7bfc47744601afb1ee7655e18983ce5
+  WILDBG_REF: d000b0e3c9b143640636882a657f27e67c89361f
+  KATAGO_REF: 74ba865fe380a9b5805749a2feae04c693c4bda5
+  EIGEN_REF: 3.4.0
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -13,14 +18,58 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.11.1' }
-      - name: Compilar Stockfish 19 para Android arm64
+      - name: Preparar
+        run: |
+          echo "BIN=$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a" >> "$GITHUB_ENV"
+          echo "DATA=$GITHUB_WORKSPACE/app/src/main/assets/engines" >> "$GITHUB_ENV"
+          echo "NDKBIN=$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin" >> "$GITHUB_ENV"
+          mkdir -p app/src/main/jniLibs/arm64-v8a app/src/main/assets/engines/data
+      - name: Obtener motores
+        run: |
+          get() { git init -q "$RUNNER_TEMP/$1"; cd "$RUNNER_TEMP/$1"; git fetch -q --depth 1 "https://github.com/$2" "$3"; git checkout -q FETCH_HEAD; }
+          get scan rhalbersma/scan "$SCAN_REF"
+          get wildbg carsten-wenderdel/wildbg "$WILDBG_REF"
+          get katago lightvector/KataGo "$KATAGO_REF"
+          git clone -q --depth 1 --branch "$EIGEN_REF" https://gitlab.com/libeigen/eigen.git "$RUNNER_TEMP/eigen"
+      - name: Compilar Stockfish 19 (ajedrez)
         run: |
           git clone --depth 1 --branch sf_19 https://github.com/official-stockfish/Stockfish "$RUNNER_TEMP/sf"
-          export PATH="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin:$PATH"
+          export PATH="$NDKBIN:$PATH"
           cd "$RUNNER_TEMP/sf/src"
           make -j"$(nproc)" build ARCH=armv8 COMP=ndk
-          mkdir -p "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a"
-          cp stockfish "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/libstockfish.so"
+          cp stockfish "$BIN/libstockfish.so"
+      - name: Compilar Scan (damas internacionales)
+        run: |
+          cd "$RUNNER_TEMP/scan"
+          "$NDKBIN/aarch64-linux-android29-clang++" -O3 -std=c++14 -fno-rtti -DNDEBUG -pthread -static-libstdc++ src/*.cpp -o "$BIN/libscan.so"
+          cp scan.ini "$DATA/"
+          cp data/eval data/book "$DATA/data/"
+      - name: Compilar y probar wildbg (backgammon)
+        run: |
+          cp -r motores/wildbg "$RUNNER_TEMP/wildbg/crates/duckling"
+          cd "$RUNNER_TEMP/wildbg"
+          rustup update stable --no-self-update && rustup default stable
+          rustup target add aarch64-linux-android
+          cargo build --release -p duckling
+          python3 "$GITHUB_WORKSPACE/motores/probar.py" wildbg target/release/duckling
+          CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$NDKBIN/aarch64-linux-android29-clang" \
+          CC_aarch64_linux_android="$NDKBIN/aarch64-linux-android29-clang" AR_aarch64_linux_android="$NDKBIN/llvm-ar" \
+            cargo build --release -p duckling --target aarch64-linux-android
+          cp target/aarch64-linux-android/release/duckling "$BIN/libwildbg.so"
+      - name: Compilar y probar KataGo (Go)
+        run: |
+          SRC="$RUNNER_TEMP/katago/cpp"
+          NET="$SRC/tests/models/g170e-b10c128-s1141046784-d204142634.bin.gz"
+          OPTS="-DUSE_BACKEND=EIGEN -DEIGEN3_INCLUDE_DIRS=$RUNNER_TEMP/eigen -DNO_GIT_REVISION=1 -DCMAKE_BUILD_TYPE=Release"
+          cmake -S "$SRC" -B "$RUNNER_TEMP/kg-host" $OPTS
+          cmake --build "$RUNNER_TEMP/kg-host" -j"$(nproc)"
+          python3 motores/probar.py katago "$RUNNER_TEMP/kg-host/katago" "$NET"
+          cmake -S "$SRC" -B "$RUNNER_TEMP/kg-arm" $OPTS -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_LATEST_HOME/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 -DANDROID_STL=c++_static
+          cmake --build "$RUNNER_TEMP/kg-arm" -j"$(nproc)"
+          "$NDKBIN/llvm-strip" "$RUNNER_TEMP/kg-arm/katago" -o "$BIN/libkatago.so"
+          cp "$NET" "$DATA/go.net"
+          cp motores/go.cfg "$DATA/"
       - run: gradle assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
@@ -35,5 +84,5 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk DucklingChess.apk
           gh release create "build-${{ github.run_number }}" DucklingChess.apk \
             --target "$GITHUB_SHA" --latest \
-            --title "Duckling Chess (compilación ${{ github.run_number }})" \
-            --notes "APK para Android 10+ (arm64). GPL-3.0. Código en este repositorio; motor: https://github.com/official-stockfish/Stockfish/tree/sf_19"
+            --title "Duckling (compilación ${{ github.run_number }})" \
+            --notes "APK para Android 10+ (arm64). GPL-3.0. Motores: Stockfish 19, Scan, KataGo y wildbg (versiones en .github/workflows/apk.yml)."

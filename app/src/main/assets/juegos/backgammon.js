@@ -135,6 +135,29 @@
       if (m) return move(s, m);
       ui.sel = list.some(m => m.from === r) ? r : undefined;
     },
+    engineName: 'wildbg',
+    // Máximo: redes neuronales de wildbg
+    async max(s) {
+      if (!s.dice.length) return roll(s);
+      const all = plans(s);
+      if (!all[0].path.length) return pass(s);
+      if (!s.queue?.length) {
+        const layout = t => {
+          const p = s.turn, a = Array(26).fill(0);
+          for (let r = 0; r < 24; r++) { a[r + 1] += count(t, p, r); a[24 - r] -= count(t, 1 - p, r); }
+          a[25] = t.bar[p]; a[0] = -t.bar[1 - p];
+          return a.join(' ');
+        };
+        const d = s.shown, line = await ask('wildbg', [`${layout(s)} ${d[0]} ${d[1]}`], l => /^(-?\d+ ){25}-?\d+$|^error/.test(l));
+        const found = all.find(o => layout(o.end) === line);
+        if (!found) throw new Error('jugada desconocida');
+        s = { ...s, queue: found.path };
+      }
+      const [next, ...rest] = s.queue;
+      const after = move(s, next);
+      after.queue = after.turn === s.turn ? rest : [];
+      return after;
+    },
     ai(s, level = 1) {
       if (!s.dice.length) return roll(s);
       const all = plans(s);

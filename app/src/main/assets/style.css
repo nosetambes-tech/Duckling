@@ -78,7 +78,7 @@ input[type=range]{accent-color:var(--accent);height:34px}
 #tiles button:active{transform:translateY(3px);box-shadow:0 2px 0 #0006}
 #tiles svg{width:76px;height:76px;filter:drop-shadow(0 4px 4px #0006)}
 #tiles button:first-child{grid-column:span 2;flex-direction:row;justify-content:center;gap:18px;font-size:22px}
-.seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--card);border-radius:14px;padding:4px;gap:4px}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border-radius:14px;padding:4px;gap:4px}
 .seg button{padding:11px;border-radius:11px;font-weight:700;color:var(--mute)}
 .seg button.chosen{background:var(--accent);color:#fff}
 .card-player{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:14px;padding:9px 12px;border:2px solid transparent;transition:.25s}

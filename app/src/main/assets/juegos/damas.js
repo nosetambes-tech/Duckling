@@ -110,6 +110,21 @@
       if (m) return apply(s, m);
       ui.sel = list.some(m => m.from === i) ? i : -1;
     },
+    engineName: 'Scan',
+    // Máximo: motor Scan 3.1 (protocolo Hub)
+    async max(s) {
+      const list = moves(s), square = i => (i >> 1) + 1;
+      if (list.length === 1) return apply(s, list[0]);
+      if (!ready.scan) { await ask('scan', ['hub', 'init'], l => l === 'ready'); ready.scan = true; }
+      const board = [];
+      for (let i = 0; i < 100; i++) if (((i / 10 | 0) + i % 10) % 2) board.push('ewbWB'[s.b[i]]);
+      const line = await ask('scan', [`pos pos=${s.turn ? 'B' : 'W'}${board.join('')}`, 'level move-time=3', 'go think'], l => l.startsWith('done'));
+      const n = (line.split('move=')[1] || '').split(' ')[0].split(/[-x]/).map(Number);
+      const move = list.find(m => square(m.from) === n[0] && square(m.to) === n[1] &&
+        m.taken.length === n.length - 2 && m.taken.every(t => n.slice(2).includes(square(t))));
+      if (!move) throw new Error('jugada desconocida ' + line);
+      return apply(s, move);
+    },
     ai(s, level = 1) {
       const list = moves(s).sort(() => Math.random() - .5);
       if (level === 0 && Math.random() < .45) return apply(s, pick(list));

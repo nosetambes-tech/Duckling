@@ -70,6 +70,49 @@
         text(500, 1110, 'Tus naves', 34, 'var(--text)') + grid(s, me, 1140, 470, true, false) };
     },
     click: (s, id) => fire(s, +id),
+    // Máximo: imagina miles de flotas compatibles con lo visto y dispara a la casilla más probable
+    max(s) {
+      const p = s.turn, enemy = 1 - p, done = new Set(s.shots[p]);
+      const gone = s.fleets[enemy].filter(sh => sunk(s, enemy, sh)), sunkCells = new Set(gone.flat());
+      const left = s.fleets[enemy].filter(sh => !sunk(s, enemy, sh)).map(sh => sh.length);
+      const hits = s.shots[p].filter(i => hit(s, enemy, i) && !sunkCells.has(i));
+      const spots = left.map(size => {
+        const list = [];
+        for (const d of [1, 10]) for (let a = 0; a < 100; a++) {
+          if (d === 1 ? a % 10 + size > 10 : (a / 10 | 0) + size > 10) continue;
+          const cells = Array.from({ length: size }, (_, k) => a + k * d);
+          if (!cells.some(c => sunkCells.has(c) || (done.has(c) && !hits.includes(c))) && !cells.every(c => done.has(c))) list.push(cells);
+        }
+        return list;
+      });
+      const heat = Array(100).fill(0), deadline = Date.now() + 900;
+      let samples = 0;
+      while (Date.now() < deadline && samples < 4000) {
+        const used = new Set(), open = new Set(hits);
+        let ok = true;
+        const pending = [...left.keys()].sort(() => Math.random() - .5);
+        const place = cells => { for (const c of cells) { used.add(c); open.delete(c); } };
+        const free = list => list.filter(c => !c.some(x => used.has(x)));
+        // primero se explica cada impacto suelto; luego se colocan las demás naves
+        while (ok && open.size) {
+          const target = pick([...open]);
+          const k = pending.findIndex(k => free(spots[k]).some(c => c.includes(target)));
+          if (k < 0) ok = false;
+          else place(pick(free(spots[pending.splice(k, 1)[0]]).filter(c => c.includes(target))));
+        }
+        for (const k of pending) {
+          const list = free(spots[k]);
+          if (!list.length) { ok = false; break; }
+          place(pick(list));
+        }
+        if (!ok || open.size) continue;
+        samples++;
+        for (const c of used) if (!done.has(c)) heat[c]++;
+      }
+      const top = Math.max(...heat);
+      if (!top) return this.ai(s, 2);
+      return fire(s, pick([...heat.keys()].filter(i => heat[i] === top)));
+    },
     ai(s, level = 1) {
       const p = s.turn, done = new Set(s.shots[p]);
       const afloat = s.fleets[1-p].filter(sh => !sunk(s, 1-p, sh));

@@ -59,6 +59,7 @@
       if (ui.sel >= 0 && targets(s.b, ui.sel).includes(i)) return apply(s, ui.sel, i);
       ui.sel = s.b[i] === s.turn ? i : -1;
     },
+    max(s) { return this.ai(s, 3); },
     ai(s, level = 1) {
       const p = s.turn, tip = p ? { x: -4, y: -4, z: 8 } : { x: 4, y: 4, z: -8 };
       // Casillas de la meta que se pueden llenar, de la más profunda a la menos
@@ -82,7 +83,7 @@
       const history = s.history || [[], []];
       const all = b => b.flatMap((v, from) => v === p ? targets(b, from).map(to => [from, to]) : []);
       const moved = (b, [from, to]) => { const n = b.slice(); n[to] = p; n[from] = -1; return n; };
-      const noise = [60, 14, 3][level];
+      const noise = [60, 14, 3, 1][level];
       let options = all(s.b).map(m => {
         const b = moved(s.b, m);
         return { m, b, v: cost(b) + Math.random() * noise + (history[p].includes(b.join()) ? 500 : 0) };
@@ -91,6 +92,15 @@
       if (level === 2) options = options.slice(0, 14)
         .map(o => ({ ...o, v: o.v * .7 + Math.min(...all(o.b).map(m => cost(moved(o.b, m)))) * .3 }))
         .sort((a, b) => a.v - b.v);
+      // Máximo: búsqueda en haz de tres jugadas propias
+      if (level === 3) {
+        const plain = b => cost(b);
+        options = options.slice(0, 18).map(o => {
+          const second = all(o.b).map(m => { const b = moved(o.b, m); return { b, v: plain(b) }; }).sort((x, y) => x.v - y.v).slice(0, 8);
+          const third = Math.min(...second.map(x => Math.min(...all(x.b).map(m => plain(moved(x.b, m))))));
+          return { ...o, v: o.v * .5 + second[0].v * .2 + third * .3 };
+        }).sort((a, b) => a.v - b.v);
+      }
       const best = level === 0 && Math.random() < .25 ? pick(options.slice(0, 12)).m : options[0].m;
       const next = apply(s, ...best);
       // memoria corta para no repetir posiciones
