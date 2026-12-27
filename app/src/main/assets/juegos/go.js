@@ -87,15 +87,15 @@
     chip: ['black', 'white'],
     svg(s) {
       const n = s.n, step = 940 / n, at = i => 30 + step / 2 + i * step;
-      let out = rect(0, 0, 1000, 1000, 'url(#goban)', 'rx="20" stroke="#7a521f" stroke-width="10"');
-      for (let k = 1; k < 12; k++) out += `<path d="M10 ${k*83}C300 ${k*83-22} 600 ${k*83+26} 990 ${k*83-6}" fill="none" stroke="#8a5a20" stroke-width="3" opacity=".18"/>`;
-      for (let k = 0; k < n; k++) out += `<path d="M${at(0)} ${at(k)}H${at(n-1)}M${at(k)} ${at(0)}V${at(n-1)}" stroke="#3f2b0c" stroke-width="3"/>`;
-      for (const r of [2, n >> 1, n - 3]) for (const c of [2, n >> 1, n - 3]) out += circle(at(c), at(r), 7, '#3f2b0c');
+      let out = rect(0, 0, 1000, 1000, 'url(#goban)', 'rx="20" stroke="var(--ink)" stroke-width="10"');
+      for (let k = 1; k < 12; k++) out += `<path d="M10 ${k*83}C300 ${k*83-22} 600 ${k*83+26} 990 ${k*83-6}" fill="none" stroke="var(--ink)" stroke-width="3" opacity=".18"/>`;
+      for (let k = 0; k < n; k++) out += `<path d="M${at(0)} ${at(k)}H${at(n-1)}M${at(k)} ${at(0)}V${at(n-1)}" stroke="var(--ink)" stroke-width="4"/>`;
+      for (const r of [2, n >> 1, n - 3]) for (const c of [2, n >> 1, n - 3]) out += circle(at(c), at(r), 8, 'var(--ink)');
       s.b.forEach((v, i) => {
         const x = at(i % n), y = at(i / n | 0);
         out += `<g data-c="${i}">` + rect(x - step/2, y - step/2, step, step, 'transparent');
         if (v) out += disc(x, y - 2, step * .45, v === 1 ? 'black' : 'white');
-        if (s.last === i) out += circle(x, y - 2, step * .14, '#e5484d');
+        if (s.last === i) out += circle(x, y - 2, step * .14, 'var(--alert)');
         out += '</g>';
       });
       return { box: '-6 -6 1012 1012', body: out };

@@ -87,19 +87,19 @@
     chip: ['white', 'black'],
     svg(s, ui) {
       const list = moves(s), targets = list.filter(m => m.from === ui.sel);
-      let out = rect(-30, -30, 1060, 1060, 'url(#wood)', 'rx="22"');
+      let out = rect(-30, -30, 1060, 1060, 'url(#wood)', 'rx="26" stroke="var(--ink)" stroke-width="10"') + rect(0, 0, 1000, 1000, 'none', 'stroke="var(--ink)" stroke-width="14"');
       for (let i = 0; i < 100; i++) {
         const x = i % 10 * 100, y = (i / 10 | 0) * 100, dark = ((i / 10 | 0) + i % 10) % 2;
         out += `<g data-c="${i}">` + rect(x, y, 100, 100, dark ? 'var(--dark)' : 'var(--light)');
-        if (s.last.includes(i) || ui.sel === i) out += rect(x, y, 100, 100, '#f7f76977');
+        if (s.last.includes(i) || ui.sel === i) out += rect(x, y, 100, 100, 'var(--mark)');
         const p = s.b[i];
         if (p) {
-          if (ui.sel < 0 && list.some(m => m.from === i)) out += circle(x+50, y+50, 45, 'none', 'stroke="#ffe45c" stroke-width="5"');
+          if (ui.sel < 0 && list.some(m => m.from === i)) out += circle(x+50, y+50, 45, 'none', 'stroke="var(--hint)" stroke-width="5"');
           const color = owner(p) ? 'black' : 'white', ring = owner(p) ? '#fff3' : '#0002';
           out += disc(x+50, y+47, 39, color) + circle(x+50, y+47, 28, 'none', `stroke="${ring}" stroke-width="3"`) + circle(x+50, y+47, 18, 'none', `stroke="${ring}" stroke-width="3"`);
           if (p > 2) out += text(x+50, y+49, '♛', 50, 'url(#gold)');
         }
-        if (targets.some(m => m.to === i)) out += circle(x+50, y+50, 18, '#2fd48a', 'stroke="#0006" stroke-width="3"');
+        if (targets.some(m => m.to === i)) out += circle(x+50, y+50, 18, 'var(--go)', 'stroke="#0006" stroke-width="3"');
         out += '</g>';
       }
       return { box: '-30 -30 1060 1060', body: out };

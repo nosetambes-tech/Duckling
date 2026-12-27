@@ -30,26 +30,27 @@
   const full = (b, p) => { const g = CELLS.map((_, i) => i).filter(i => goal(i, p)); return g.every(i => b[i] >= 0) && g.some(i => b[i] === p); };
   const dist = (a, c) => Math.max(Math.abs(a.x - c.x), Math.abs(a.y - c.y), Math.abs(a.z - c.z));
   GAMES.chinas = {
-    title: 'Damas chinas', players: ['Rojas', 'Azules'],
+    title: 'Damas chinas',
+    get players() { return typeof document !== 'undefined' && document.body.classList.contains('retro') ? ['Claras', 'Oscuras'] : ['Rojas', 'Azules']; },
     help: 'Mueve una casilla o salta en cadena sobre fichas. Gana quien llene la punta contraria.',
     setup: () => ({ b: CELLS.map(c => c.z > 4 ? 0 : c.z < -4 ? 1 : -1), turn: 0, last: [], n: 0 }),
     turn: s => s.turn,
-    over: s => full(s.b, 0) ? 'Ganan las rojas' : full(s.b, 1) ? 'Ganan las azules' : null,
+    over(s) { const w = full(s.b, 0) ? 0 : full(s.b, 1) ? 1 : -1; return w < 0 ? null : 'Ganan las ' + this.players[w].toLowerCase(); },
     info: (s, p) => `${s.b.filter((v, i) => v === p && goal(i, p)).length}/10 en la meta`,
     chip: ['red', 'blue'],
     svg(s, ui) {
       const moves = ui.sel >= 0 ? targets(s.b, ui.sel) : [];
       const P = (x, y) => `${500 + x},${500 + y}`;
-      let out = circle(500, 500, 510, 'url(#wood)') + circle(500, 500, 490, 'url(#goban)');
+      let out = circle(500, 500, 505, 'url(#wood)', 'stroke="var(--ink)" stroke-width="9"') + circle(500, 500, 488, 'url(#goban)', 'stroke="var(--ink)" stroke-width="7"');
       // estrella de fondo con las dos puntas de color
-      out += `<polygon points="${P(0,-510+24)} ${P(158,-228)} ${P(-158,-228)}" fill="#3d7fd955"/><polygon points="${P(0,486)} ${P(158,228)} ${P(-158,228)}" fill="#d9483d55"/>`;
+      out += `<polygon points="${P(0,-510+24)} ${P(158,-228)} ${P(-158,-228)}" fill="url(#blue)" opacity=".45"/><polygon points="${P(0,486)} ${P(158,228)} ${P(-158,228)}" fill="url(#red)" opacity=".45"/>`;
       CELLS.forEach((c, i) => {
         const x = 500 + (c.x - c.y) * 34, y = 500 + c.z * 55;
-        out += `<g data-c="${i}">` + rect(x-34, y-27, 68, 54, 'transparent') + circle(x, y, 25, 'url(#peg)');
-        if (s.last.includes(i)) out += circle(x, y, 34, '#ffe45c88');
+        out += `<g data-c="${i}">` + rect(x-34, y-27, 68, 54, 'transparent') + circle(x, y, 23, 'url(#peg)', 'stroke="var(--ink)" stroke-width="3"');
+        if (s.last.includes(i)) out += circle(x, y, 34, 'var(--mark)');
         if (s.b[i] >= 0) out += disc(x, y - 2, 29, s.b[i] ? 'blue' : 'red');
         if (ui.sel === i) out += circle(x, y - 2, 35, 'none', 'stroke="#fff" stroke-width="6"');
-        if (moves.includes(i)) out += circle(x, y, 16, '#2fd48a', 'stroke="#0007" stroke-width="3"');
+        if (moves.includes(i)) out += circle(x, y, 16, 'var(--go)', 'stroke="#0007" stroke-width="3"');
         out += '</g>';
       });
       return { box: '-10 -10 1020 1020', body: out };

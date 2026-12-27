@@ -1,4 +1,4 @@
-:root{--bg:#262421;--card:#3b3936;--text:#f1f0ee;--mute:#a19f9c;--accent:#81b64c;--light:#ebecd0;--dark:#739552;--last:#f7f76999;--pw:#fff;--pb:#55524f;--pwi:#44413e;--pbi:#1f1e1c}
+:root{--ink:#24160f;--go:#4fd08a;--hint:#ffdd45;--mark:#ffe45c88;--alert:#e5484d;--foam:#fff;--point1:#f6e5c0;--point2:#d4593f;--groove:#5d3a22;--bg:#3a2419;--card:#573825;--text:#fff3d9;--mute:#d3b590;--accent:#f5c445;--light:#ffe9b8;--dark:#a8744a;--last:#f7f76999;--pw:#fffaf0;--pb:#453a48;--pwi:#24160f;--pbi:#24160f}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none}
 body{background:var(--bg);color:var(--text);font-family:system-ui,sans-serif}
 button,select,input{font:inherit;color:inherit}
@@ -95,9 +95,49 @@ input[type=range]{accent-color:var(--accent);height:34px}
 #cover{position:fixed;inset:0;max-width:none;background:var(--bg);display:none;flex-direction:column;justify-content:center;align-items:center;gap:24px;padding:24px}
 #cover.on{display:flex}
 /* Estilo retro */
-body.retro{--bg:#122b0d;--card:#2c5420;--text:#e6efa6;--mute:#a9c46c;--accent:#6f9b38;--light:#dce89a;--dark:#4f7c2c;--last:#8a9a1a88;--pw:#eef5b8;--pb:#1f4216;--pwi:#122b0d;--pbi:#eef5b8;font-family:monospace;background:radial-gradient(#2c5420 22%,transparent 24%) 0 0/8px 8px,#122b0d}
+body.retro{--ink:#0b1c07;--go:#8fb552;--hint:#f4fbc0;--mark:#8fb55288;--alert:#1f4216;--foam:#e6efa6;--point1:#dce89a;--point2:#4f7c2c;--groove:#1f4216;--bg:#122b0d;--card:#2c5420;--text:#e6efa6;--mute:#a9c46c;--accent:#6f9b38;--light:#dce89a;--dark:#4f7c2c;--last:#8a9a1a88;--pw:#eef5b8;--pb:#1f4216;--pwi:#122b0d;--pbi:#eef5b8;font-family:monospace;background:radial-gradient(#2c5420 22%,transparent 24%) 0 0/8px 8px,#122b0d}
 body.retro .screen{background:#122b0d}
 body.retro .wide,body.retro #draw-tools button,body.retro time{border:3px solid #e6efa6;border-radius:6px}
 body.retro time.on{background:#e6efa6;color:#122b0d}
 body.retro #fill{background:#e6efa6}
 body.retro .sq{background-image:radial-gradient(#122b0d33 25%,transparent 27%);background-size:5px 5px}
+
+/* ---------- Estilo dibujado a mano (también da forma al retro) ---------- */
+body{font-family:casual,'Comic Sans MS','Comic Neue',cursive}
+.wide,.seg,.card-player,#tiles button,#draw-tools button,#g-buttons button,.game button,time,#bar,select,#avatar{border:3px solid var(--ink);border-radius:255px 18px 225px 18px/18px 225px 18px 255px}
+.wide,.card-player,#tiles button,#draw-tools button,#g-buttons button,time{box-shadow:3px 5px 0 var(--ink)}
+.seg button{border-radius:225px 14px 255px 14px/14px 255px 14px 225px}
+.seg button.chosen,.green,#g-buttons button,.card-player em{background:var(--accent);color:var(--ink);text-shadow:none}
+.card-player.on{border-color:var(--ink);outline:4px solid var(--accent);outline-offset:2px}
+#tiles button{background:var(--a)}
+#tiles button:first-child{background:var(--a)}
+#tiles button:nth-child(odd){transform:rotate(-.6deg)}
+#tiles button:nth-child(even){transform:rotate(.6deg)}
+#tiles svg,.card-player svg{filter:url(#sketch)}
+#tiles span{text-shadow:2px 2px 0 var(--ink)}
+#g-board{filter:url(#sketch) drop-shadow(4px 8px 0 #0005)}
+#boardwrap{box-shadow:0 0 0 4px var(--ink)}
+.screen .top h2,h1{letter-spacing:.5px}
+.switch input,input[type=range]{border-color:var(--ink)}
+/* ---------- Retro en el menú y en los juegos ---------- */
+body.retro{font-family:monospace}
+body.retro .wide,body.retro .seg,body.retro .card-player,body.retro #tiles button,body.retro #draw-tools button,body.retro #g-buttons button,body.retro time,body.retro select{border:3px solid #e6efa6;border-radius:6px;box-shadow:0 4px 0 #000a}
+body.retro .seg button{border-radius:4px;color:#e6efa6}
+body.retro .seg button.chosen,body.retro .green,body.retro #g-buttons button,body.retro .card-player em{background:#e6efa6;color:#122b0d}
+body.retro #tiles button,body.retro #tiles button:first-child{background:radial-gradient(#3f7029 22%,transparent 24%) 0 0/8px 8px,#2c5420;transform:none}
+body.retro #tiles span{text-shadow:2px 2px 0 #122b0d;color:#e6efa6}
+body.retro #tiles svg,body.retro .card-player svg,body.retro #g-board{filter:none}
+body.retro #g-board{filter:drop-shadow(0 6px 0 #000a)}
+body.retro .card-player.on{border-color:#e6efa6;outline:3px solid #8fb552}
+body.retro #cover,body.retro .screen{background:radial-gradient(#2c5420 22%,transparent 24%) 0 0/8px 8px,#122b0d}
+/* Todos los degradados pasan a tonos verdes */
+body.retro #white stop:first-child{stop-color:#f4fbc0}body.retro #white stop:last-child{stop-color:#dce89a}
+body.retro #black stop:first-child{stop-color:#2c5420}body.retro #black stop:last-child{stop-color:#1a3a12}
+body.retro #red stop:first-child{stop-color:#f4fbc0}body.retro #red stop:last-child{stop-color:#c9da86}
+body.retro #blue stop:first-child{stop-color:#376628}body.retro #blue stop:last-child{stop-color:#1f4216}
+body.retro #gold stop:first-child{stop-color:#c4da72}body.retro #gold stop:last-child{stop-color:#8fb552}
+body.retro #wood stop:first-child{stop-color:#2c5420}body.retro #wood stop:last-child{stop-color:#24461a}
+body.retro #goban stop:first-child{stop-color:#b4cc6c}body.retro #goban stop:last-child{stop-color:#a4c05e}
+body.retro #felt stop:first-child{stop-color:#6d9a3c}body.retro #felt stop:last-child{stop-color:#639036}
+body.retro #sea stop:first-child{stop-color:#4f7c2c}body.retro #sea stop:last-child{stop-color:#467025}
+body.retro #steel stop:first-child{stop-color:#dce89a}body.retro #steel stop:last-child{stop-color:#b4cc6c}

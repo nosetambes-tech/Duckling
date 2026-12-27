@@ -30,46 +30,87 @@
   function hull(ship, x0, y0, step, fill) {
     const x = x0 + ship[0] % 10 * step, y = y0 + (ship[0] / 10 | 0) * step, flat = ship[1] - ship[0] === 1;
     const w = flat ? step * ship.length : step, h = flat ? step : step * ship.length, m = step * .12;
-    let out = rect(x+m, y+m, w-2*m, h-2*m, fill, `rx="${step*.38}" stroke="#1d232b" stroke-width="${step*.05}"`);
-    for (let k = 1; k < ship.length - 1; k++) out += circle(x + (flat ? k*step : 0) + step/2, y + (flat ? 0 : k*step) + step/2, step*.14, '#0005');
+    let out = rect(x+m, y+m, w-2*m, h-2*m, fill, `rx="${step*.4}" stroke="var(--ink)" stroke-width="${step*.09}"`);
+    for (let k = 1; k < ship.length - 1; k++) out += circle(x + (flat ? k*step : 0) + step/2, y + (flat ? 0 : k*step) + step/2, step*.15, 'var(--ink)');
     return out;
   }
+  const sea = (x0, y0, size) => {
+    let out = rect(x0-14, y0-14, size+28, size+28, 'url(#steel)', 'rx="22" stroke="var(--ink)" stroke-width="7"') + rect(x0, y0, size, size, 'url(#sea)', 'rx="6" stroke="var(--ink)" stroke-width="5"');
+    for (let k = 1; k < 10; k++) out += `<path d="M${x0} ${y0+k*size/10}H${x0+size}M${x0+k*size/10} ${y0}V${y0+size}" stroke="var(--ink)" stroke-width="2" opacity=".35"/>`;
+    return out;
+  };
   function grid(s, owner, y0, size, showShips, clickable) {
     const step = size / 10, x0 = (1000 - size) / 2, enemy = 1 - owner;
-    let out = rect(x0-14, y0-14, size+28, size+28, 'url(#steel)', 'rx="18"') + rect(x0, y0, size, size, 'url(#sea)', 'rx="6"');
-    for (let k = 1; k < 10; k++) out += `<path d="M${x0} ${y0+k*step}H${x0+size}M${x0+k*step} ${y0}V${y0+size}" stroke="#9fd4ff" stroke-width="2" opacity=".3"/>`;
+    let out = sea(x0, y0, size);
     for (const sh of s.fleets[owner]) {
       const down = sunk(s, owner, sh);
-      if (showShips || down) out += hull(sh, x0, y0, step, down ? '#7a2a22' : 'url(#steel)');
+      if (showShips || down) out += hull(sh, x0, y0, step, down ? 'url(#red)' : 'url(#steel)');
     }
     for (let i = 0; i < 100; i++) {
       const x = x0 + i % 10 * step, y = y0 + (i / 10 | 0) * step, cx = x + step/2, cy = y + step/2, shot = s.shots[enemy].includes(i);
       out += `<g ${clickable ? `data-c="${i}"` : ''}>` + rect(x, y, step, step, 'transparent');
-      if (shot && hit(s, owner, i)) out += circle(cx, cy, step*.34, '#ff5a1f', 'opacity=".9"') + circle(cx, cy, step*.2, '#ffd60a') + circle(cx, cy, step*.08, '#fff');
-      else if (shot) out += circle(cx, cy, step*.28, 'none', 'stroke="#d8efff" stroke-width="4" opacity=".7"') + circle(cx, cy, step*.1, '#d8efff');
-      if (shot && s.last === i && s.turn === owner) out += circle(cx, cy, step*.46, 'none', 'stroke="#fff" stroke-width="5"');
+      if (shot && hit(s, owner, i)) out += `<path d="${Array.from({ length: 16 }, (_, k) => (k ? 'L' : 'M') + (cx + Math.cos(k * Math.PI / 8) * step * (k % 2 ? .2 : .44)) + ' ' + (cy + Math.sin(k * Math.PI / 8) * step * (k % 2 ? .2 : .44))).join('')}Z" fill="url(#gold)" stroke="var(--ink)" stroke-width="${step*.06}" stroke-linejoin="round"/>` + circle(cx, cy, step*.12, 'var(--alert)');
+      else if (shot) out += circle(cx, cy, step*.26, 'none', `stroke="var(--foam)" stroke-width="${step*.08}"`) + circle(cx, cy, step*.08, 'var(--foam)');
+      if (shot && s.last === i && s.turn === owner) out += circle(cx, cy, step*.48, 'none', 'stroke="var(--hint)" stroke-width="6"');
       out += '</g>';
     }
     return out;
   }
+  // Próxima nave por colocar (0 si ya están todas)
+  function pending(ships) {
+    const left = [...SIZES];
+    for (const sh of ships) left.splice(left.indexOf(sh.length), 1);
+    return left[0] || 0;
+  }
+  function place(s, i, vertical) {
+    const ships = s.fleets[s.turn], n = clone(s), old = ships.findIndex(sh => sh.includes(i));
+    if (old >= 0) { n.fleets[s.turn].splice(old, 1); return n; } // tocar una nave la quita
+    const size = pending(ships);
+    if (!size || (vertical ? (i / 10 | 0) + size > 10 : i % 10 + size > 10)) return null;
+    const cells = Array.from({ length: size }, (_, k) => i + k * (vertical ? 10 : 1));
+    if (cells.some(c => ships.some(sh => sh.includes(c)))) return null;
+    n.fleets[s.turn].push(cells);
+    return n;
+  }
   GAMES.naval = {
     title: 'Batalla naval', players: ['Flota 1', 'Flota 2'], noUndo: true, fire, lost,
     help: 'Lanza bombas al área enemiga y hunde sus cinco naves.',
-    setup: () => ({ fleets: [fleet(), fleet()], shots: [[], []], turn: 0, started: false, msg: '', last: -1 }),
+    setup: () => ({ fleets: [[], []], shots: [[], []], turn: 0, placing: true, started: false, msg: '', last: -1 }),
     turn: s => s.turn,
-    over: s => lost(s, 0) ? 'Gana la flota 2' : lost(s, 1) ? 'Gana la flota 1' : null,
-    buttons: s => s.started ? [] : [['shuffle', '🔀 Reubicar mis naves']],
-    press: s => ({ ...s, fleets: [fleet(), s.fleets[1]] }),
+    over: s => s.placing ? null : lost(s, 0) ? 'Gana la flota 2' : lost(s, 1) ? 'Gana la flota 1' : null,
+    buttons(s, ui) {
+      if (!s.placing) return [];
+      const list = [['rotate', ui.vertical ? '↕ Vertical' : '↔ Horizontal'], ['random', '🎲 Al azar'], ['clear', 'Borrar']];
+      if (!pending(s.fleets[s.turn])) list.push(['ready', '✓ Listo']);
+      return list;
+    },
+    press(s, id, ui) {
+      if (id === 'rotate') { ui.vertical = !ui.vertical; return; }
+      const n = clone(s);
+      if (id === 'random') n.fleets[s.turn] = fleet();
+      else if (id === 'clear') n.fleets[s.turn] = [];
+      else if (ui.cpu) { n.fleets[1] = fleet(); n.placing = false; }
+      else if (s.turn === 0) n.turn = 1;
+      else { n.turn = 0; n.placing = false; }
+      return n;
+    },
     handoff: true,
-    info: (s, p) => `${s.fleets[p].filter(sh => !sunk(s, p, sh)).length} naves a flote`,
+    info: (s, p) => s.placing ? `${s.fleets[p].length}/5 naves colocadas` : `${s.fleets[p].filter(sh => !sunk(s, p, sh)).length} naves a flote`,
     chip: ['steel', 'red'], // en persona: tapar la pantalla entre turnos
     svg(s, ui) {
+      if (s.placing) {
+        const size = pending(s.fleets[s.turn]);
+        let body = text(500, 30, size ? `Toca para colocar la nave de ${size} casillas` : 'Toca una nave para moverla, o pulsa Listo', 36, 'var(--text)') + sea(20, 70, 960);
+        for (const sh of s.fleets[s.turn]) body += hull(sh, 20, 70, 96, 'url(#steel)');
+        for (let i = 0; i < 100; i++) body += `<g data-c="${i}">` + rect(20 + i % 10 * 96, 70 + (i / 10 | 0) * 96, 96, 96, 'transparent') + '</g>';
+        return { box: '-20 0 1040 1060', body };
+      }
       const me = ui.cpu ? 0 : s.turn, live = !this.over(s) && !(ui.cpu && s.turn === 1);
       return { box: '-20 0 1040 1640', body:
-        text(500, 30, 'Área enemiga: toca para lanzar una bomba', 34, 'var(--text)') + grid(s, 1-me, 60, 1000, false, live) +
-        text(500, 1110, 'Tus naves', 34, 'var(--text)') + grid(s, me, 1140, 470, true, false) };
+        text(500, 26, 'Área enemiga: toca para lanzar una bomba', 34, 'var(--text)') + grid(s, 1-me, 70, 1000, false, live) +
+        text(500, 1112, 'Tus naves', 34, 'var(--text)') + grid(s, me, 1150, 470, true, false) };
     },
-    click: (s, id) => fire(s, +id),
+    click: (s, id, ui) => s.placing ? place(s, +id, ui.vertical) : fire(s, +id),
     // Máximo: imagina miles de flotas compatibles con lo visto y dispara a la casilla más probable
     max(s) {
       const p = s.turn, enemy = 1 - p, done = new Set(s.shots[p]);

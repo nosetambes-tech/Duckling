@@ -6,11 +6,11 @@
   const TILES = [
     ['ajedrez', 'Ajedrez', '#8fbf55', '#4c7a2a', '<path d="M28 78c0-16 18-22 19-33l-17 10-10-10 18-24 3-11 9 9c19 3 28 22 24 59z" fill="url(#white)" stroke="#333" stroke-width="3" stroke-linejoin="round"/><circle cx="46" cy="32" r="3" fill="#222"/>' + rect(20, 78, 62, 12, 'url(#white)', 'rx="5" stroke="#333" stroke-width="3"')],
     ['chinas', 'Damas chinas', '#e0685c', '#8e2a23', [[50,18,'gold'],[37,40,'blue'],[63,40,'blue'],[24,62,'red'],[50,62,'white'],[76,62,'red'],[37,83,'white'],[63,83,'white']].map(([x,y,c]) => disc(x, y, 12, c)).join('')],
-    ['backgammon', 'Backgammon', '#2f8f6c', '#10493a', '<path d="M8 92L22 20l14 72zM36 92L50 34l14 58z" fill="#e9dcc0"/><path d="M64 92l14-72 14 72z" fill="#b4472f"/>' + rect(34, 24, 40, 40, 'url(#white)', 'rx="9" transform="rotate(14 54 44)"') + [[46,35],[54,44],[62,53]].map(([x,y]) => circle(x, y, 4, '#222')).join('')],
-    ['damas', 'Damas internacionales', '#b58352', '#66401f', board('#8a5a2b', '#f0d9b5') + disc(36, 62, 22, 'black') + disc(64, 36, 22, 'white') + text(64, 37, '♛', 26, 'url(#gold)')],
-    ['quoridor', 'Quoridor', '#d9a03c', '#8a5a12', board('#e8dcc0', '#fbf5e6') + rect(12, 46, 56, 9, 'url(#wood)', 'rx="4"') + rect(63, 30, 9, 58, 'url(#wood)', 'rx="4"') + disc(38, 28, 13, 'black') + disc(38, 74, 13, 'white')],
+    ['backgammon', 'Backgammon', '#2f8f6c', '#10493a', '<path d="M8 92L22 20l14 72zM36 92L50 34l14 58z" fill="var(--point1)"/><path d="M64 92l14-72 14 72z" fill="var(--point2)"/>' + rect(34, 24, 40, 40, 'url(#white)', 'rx="9" transform="rotate(14 54 44)"') + [[46,35],[54,44],[62,53]].map(([x,y]) => circle(x, y, 4, '#222')).join('')],
+    ['damas', 'Damas internacionales', '#b58352', '#66401f', board('var(--dark)', 'var(--light)') + disc(36, 62, 22, 'black') + disc(64, 36, 22, 'white') + text(64, 37, '♛', 26, 'url(#gold)')],
+    ['quoridor', 'Quoridor', '#d9a03c', '#8a5a12', board('var(--point1)', 'var(--light)') + rect(12, 46, 56, 9, 'url(#wood)', 'rx="4"') + rect(63, 30, 9, 58, 'url(#wood)', 'rx="4"') + disc(38, 28, 13, 'black') + disc(38, 74, 13, 'white')],
     ['go', 'Go', '#6d7580', '#2b3038', rect(8, 8, 84, 84, 'url(#goban)', 'rx="10"') + '<path d="M29 8v84M50 8v84M71 8v84M8 29h84M8 50h84M8 71h84" stroke="#4a3510" stroke-width="2"/>' + disc(29, 50, 13, 'black') + disc(50, 29, 13, 'black') + disc(50, 50, 13, 'white') + disc(71, 71, 13, 'black') + disc(71, 50, 13, 'white')],
-    ['naval', 'Batalla naval', '#3b8fd0', '#123f6d', '<path d="M8 62h84L78 82H24z" fill="url(#steel)" stroke="#1d232b" stroke-width="3"/>' + rect(34, 46, 30, 16, 'url(#steel)', 'rx="3" stroke="#1d232b" stroke-width="3"') + rect(46, 28, 8, 18, '#444') + disc(78, 24, 12, 'black') + '<path d="M82 14l6-8" stroke="#ffd60a" stroke-width="4" stroke-linecap="round"/><path d="M6 88q11-8 22 0t22 0 22 0 22 0" fill="none" stroke="#bfe4ff" stroke-width="4"/>']
+    ['naval', 'Batalla naval', '#3b8fd0', '#123f6d', '<path d="M8 62h84L78 82H24z" fill="url(#steel)" stroke="#1d232b" stroke-width="3"/>' + rect(34, 46, 30, 16, 'url(#steel)', 'rx="3" stroke="#1d232b" stroke-width="3"') + rect(46, 28, 8, 18, 'var(--ink)') + disc(78, 24, 12, 'black') + '<path d="M82 14l6-8" stroke="var(--hint)" stroke-width="4" stroke-linecap="round"/><path d="M6 88q11-8 22 0t22 0 22 0 22 0" fill="none" stroke="var(--foam)" stroke-width="4"/>']
   ];
   const NAMES = ['Fácil', 'Medio', 'Difícil', 'Máximo'];
   let note = '', turnId = 0;
@@ -56,7 +56,7 @@
     if (game.handoff && data.mode === 'two' && next.turn !== before.turn && !game.over(next)) {
       // se muestra el resultado del disparo antes de tapar las naves
       $('g-board').innerHTML = '';
-      $('cover-text').textContent = next.msg + ' Pasa el teléfono: turno de ' + game.players[next.turn];
+      $('cover-text').textContent = (next.msg ? next.msg + ' ' : '') + 'Pasa el teléfono: turno de ' + game.players[next.turn];
       $('cover').classList.add('on');
     }
     schedule();
@@ -90,7 +90,7 @@
     $('cover').classList.remove('on');
     if (saved && saved.mode === $('vs').value && (saved.mode === 'two' || saved.level === level) && !g().over(saved.state)) {
       data = saved; ui = { sel: -1, dir: 'h' }; draw(); schedule();
-      if (g().handoff && data.mode === 'two' && data.state.started) {
+      if (g().handoff && data.mode === 'two' && data.state.fleets[0].length) {
         $('g-board').innerHTML = '';
         $('cover-text').textContent = 'Turno de ' + g().players[data.state.turn];
         $('cover').classList.add('on');
@@ -108,9 +108,10 @@
     const key = e.target.dataset.b;
     if (!key) return;
     if (key === 'again') return start(data.mode, data.level);
+    ui.cpu = data.mode === 'cpu';
     const next = g().press(data.state, key, ui);
     if (!next) return draw();
-    if (key === 'size' || key === 'shuffle') { data.state = next; persist(); draw(); }
+    if (['size', 'random', 'clear'].includes(key)) { data.state = next; persist(); draw(); }
     else commit(next);
   };
   $('g-new').onclick = () => { if (confirm('¿Empezar una partida nueva?')) start(data.mode, data.level); };

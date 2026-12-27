@@ -14,7 +14,7 @@ function piece(p) {
   const white = p === p.toUpperCase();
   const fill = white ? 'var(--pw)' : 'var(--pb)', ink = white ? 'var(--pwi)' : 'var(--pbi)';
   const art = SHAPES[p.toLowerCase()].replace(/class="eye"/g, `style="fill:${ink}"`).replace(/class="cut"/g, `style="stroke:${ink};fill:none"`);
-  return `<svg viewBox="0 0 100 100" style="fill:${fill};stroke:${ink}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">${art}<rect x="24" y="78" width="52" height="11" rx="4"/></svg>`;
+  return `<svg viewBox="0 0 100 100" style="fill:${fill};stroke:${ink}" stroke-width="4.8" stroke-linejoin="round" stroke-linecap="round">${art}<rect x="24" y="78" width="52" height="11" rx="4"/></svg>`;
 }
 
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
@@ -24,6 +24,7 @@ const SWITCHES = { evalbar: 'Barra de evaluación', comments: 'Comentarios de mo
 const CONTROLS = { '🚀 Bala': ['1+0', '1+1', '2+1'], '⚡ Blitz': ['3+0', '3+2', '5+0'], '⏱ Rápida': ['10+0', '10+5', '15+10'], '∞ Sin reloj': ['0+0'] };
 // [casillas claras, casillas oscuras, botones]
 const COLORS = {
+  duck: ['Duckling', '#ffe9b8', '#a8744a', '#f5c445'],
   verde: ['Verde', '#ebecd0', '#739552', '#81b64c'], azul: ['Azul', '#dee3e6', '#5b83a8', '#3d8bd4'],
   cafe: ['Café', '#f0d9b5', '#b58863', '#b0793f'], dorado: ['Dorado', '#ffedb8', '#8a5a2b', '#c99a1e'],
   morado: ['Morado', '#e8e0f2', '#8a6bb0', '#8e5fd0'], rojo: ['Rojo', '#f3ded8', '#b5564b', '#d24b3e'],
@@ -35,7 +36,7 @@ function markColor() {
 }
 const tcName = tc => { const [m, i] = tc.split('+').map(Number); return !m ? 'Sin reloj' : i ? m + ' + ' + i : m + ' min'; };
 
-let settings = { level: 3200, think: '1500', theme: 'original', color: 'verde', icon: 'clasico', side: 'w', mode: 'cpu', tc: '10+0',
+let settings = { level: 3200, think: '1500', theme: 'original', color: 'duck', icon: 'clasico', side: 'w', mode: 'cpu', tc: '10+0',
   evalbar: true, comments: true, computer: false, hints: true, suggest: false, threats: false, ...read('settings', {}) };
 let game, evals, running = null, sel = -1, view = null, hint = null, flipped = false;
 let drawing = false, dragFrom = -1, tickAt = Date.now();
@@ -345,7 +346,7 @@ document.querySelectorAll('.back').forEach(b => b.onclick = back);
 
 function applyLook() {
   document.body.classList.toggle('retro', settings.theme === 'retro');
-  const [, light, dark, accent] = COLORS[settings.color] || COLORS.verde;
+  const [, light, dark, accent] = COLORS[settings.color] || COLORS.duck;
   for (const [name, value] of [['--light', light], ['--dark', dark], ['--accent', accent]]) {
     if (settings.theme === 'retro') document.body.style.removeProperty(name);
     else document.body.style.setProperty(name, value);

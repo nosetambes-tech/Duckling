@@ -101,30 +101,30 @@
       const p = s.turn, list = legal(s);
       const sel = ui.sel, targets = list.filter(m => m.from === sel).map(m => m.to);
       const color = q => q ? 'black' : 'white';
-      let out = rect(-28, -28, 1057, 1056, 'url(#wood)', 'rx="22"') + rect(0, 0, 1001, 1000, 'url(#felt)') + rect(462, -28, 76, 1056, 'url(#wood)');
+      let out = rect(-28, -28, 1057, 1056, 'url(#wood)', 'rx="22"') + rect(0, 0, 1001, 1000, 'url(#felt)', 'stroke="var(--ink)" stroke-width="9"') + rect(462, -28, 76, 1056, 'url(#wood)', 'stroke="var(--ink)" stroke-width="9"');
       for (let i = 0; i < 24; i++) {
         const top = i >= 12, col = top ? i - 12 : 11 - i;
         const x = col * 77 + (col >= 6 ? 77 : 0), r = p ? 23 - i : i;
         const target = targets.includes(r);
         out += `<g data-c="${r}">` + rect(x, top ? 0 : 500, 77, 500, 'transparent');
-        out += `<polygon points="${x+5},${top ? 0 : 1000} ${x+72},${top ? 0 : 1000} ${x+38},${top ? 430 : 570}" fill="${i % 2 ? '#e9dcc0' : '#b4472f'}"/>`;
+        out += `<polygon points="${x+5},${top ? 0 : 1000} ${x+72},${top ? 0 : 1000} ${x+38},${top ? 430 : 570}" stroke="var(--ink)" stroke-width="5" stroke-linejoin="round" fill="${i % 2 ? 'var(--point1)' : 'var(--point2)'}"/>`;
         const n = Math.abs(s.pts[i]), q = s.pts[i] < 0 ? 1 : 0, shown = Math.min(n, 5);
         for (let k = 0; k < shown; k++) out += disc(x+38, top ? 38 + k*73 : 958 - k*73, 35, color(q));
         if (n > 5) out += text(x+38, top ? 330 : 666, n, 34, q ? '#fff' : '#222');
-        if (sel === r && n) out += circle(x+38, top ? 38 + (shown-1)*73 : 958 - (shown-1)*73, 40, 'none', 'stroke="#ffd60a" stroke-width="7"');
-        if (target) out += circle(x+38, top ? 455 : 545, 22, '#2fd48a', 'stroke="#fff" stroke-width="4"');
+        if (sel === r && n) out += circle(x+38, top ? 38 + (shown-1)*73 : 958 - (shown-1)*73, 40, 'none', 'stroke="var(--hint)" stroke-width="7"');
+        if (target) out += circle(x+38, top ? 455 : 545, 22, 'var(--go)', 'stroke="#fff" stroke-width="4"');
         out += '</g>';
       }
       out += `<g data-c="24">` + rect(462, 300, 76, 180, 'transparent');
-      for (const q of [0, 1]) if (s.bar[q]) out += disc(500, q ? 340 : 440, 33, color(q), sel === 24 && q === p ? 'style="stroke:#ffd60a;stroke-width:7"' : '') + text(500, q ? 340 : 440, s.bar[q], 30, q ? '#fff' : '#222');
+      for (const q of [0, 1]) if (s.bar[q]) out += disc(500, q ? 340 : 440, 33, color(q), sel === 24 && q === p ? 'style="stroke:var(--hint);stroke-width:7"' : '') + text(500, q ? 340 : 440, s.bar[q], 30, q ? '#fff' : '#222');
       out += '</g>';
-      out += `<g data-c="-1">` + rect(0, 1045, 1001, 90, targets.includes(-1) ? '#2fd48a' : '#0006', 'rx="16"') + text(500, 1090, targets.includes(-1) ? 'Toca aquí para sacar la ficha' : 'Zona de salida', 34) + '</g>';
+      out += `<g data-c="-1">` + rect(0, 1045, 1001, 90, targets.includes(-1) ? 'var(--go)' : '#0006', 'rx="16"') + text(500, 1090, targets.includes(-1) ? 'Toca aquí para sacar la ficha' : 'Zona de salida', 34) + '</g>';
       const dice = s.dice.length ? s.dice : s.shown;
       const PIPS = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
       dice.forEach((d, k) => {
         const x = 500 + (k - (dice.length - 1) / 2) * 92, used = !s.dice.length;
         out += `<g opacity="${used ? .5 : 1}">` + rect(x-39, 468, 78, 78, '#0006', 'rx="16"') + rect(x-39, 461, 78, 78, 'url(#white)', 'rx="16" stroke="#0007" stroke-width="2"');
-        for (const n of PIPS[d]) out += circle(x - 20 + n % 3 * 20, 480 + (n / 3 | 0) * 20, 8, '#1c1a18');
+        for (const n of PIPS[d]) out += circle(x - 20 + n % 3 * 20, 480 + (n / 3 | 0) * 20, 8, 'var(--ink)');
         out += '</g>';
       });
       return { box: '-28 -28 1057 1170', body: out };

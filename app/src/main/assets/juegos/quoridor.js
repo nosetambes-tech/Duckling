@@ -73,19 +73,19 @@
     chip: ['white', 'black'],
     svg(s) {
       const S = 110, G = 16, at = i => i * (S + G);
-      let out = rect(-36, -36, 1190, 1190, 'url(#wood)', 'rx="26"') + rect(-10, -10, 1138, 1138, '#2b1a0c', 'rx="14"');
+      let out = rect(-36, -36, 1190, 1190, 'url(#wood)', 'rx="26"') + rect(-10, -10, 1138, 1138, 'var(--groove)', 'rx="14"');
       out += rect(0, -30, 1118, 14, '#222', 'rx="7" opacity=".7"') + rect(0, 1134, 1118, 14, '#fff', 'rx="7" opacity=".7"');
       const list = steps(s);
       for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) {
-        out += `<g data-c="m,${r},${c}">` + rect(at(c), at(r), S, S, 'var(--light)', 'rx="14"') + rect(at(c), at(r)+S-10, S, 10, '#0002', 'rx="5"');
-        if (list.some(([y, x]) => y === r && x === c)) out += circle(at(c)+55, at(r)+55, 22, '#2fd48a', 'stroke="#0005" stroke-width="3"');
+        out += `<g data-c="m,${r},${c}">` + rect(at(c), at(r), S, S, 'var(--light)', 'rx="18" stroke="var(--ink)" stroke-width="5"') + rect(at(c), at(r)+S-10, S, 10, '#0002', 'rx="5"');
+        if (list.some(([y, x]) => y === r && x === c)) out += circle(at(c)+55, at(r)+55, 22, 'var(--go)', 'stroke="#0005" stroke-width="3"');
         for (const p of [0, 1]) if (s.pos[p][0] === r && s.pos[p][1] === c) out += disc(at(c)+55, at(r)+52, 42, p ? 'black' : 'white') + circle(at(c)+55, at(r)+52, 20, 'url(#gold)');
         out += '</g>';
       }
       for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) out += `<g data-c="w,${r},${c}">` + circle(at(c)+S+G/2, at(r)+S+G/2, 36, 'transparent') + circle(at(c)+S+G/2, at(r)+S+G/2, 7, '#fff5') + '</g>';
       for (const [o, r, c] of s.walls) {
         const [x, y, w, h] = o === 'h' ? [at(c), at(r)+S-2, S*2+G, G+4] : [at(c)+S-2, at(r), G+4, S*2+G];
-        out += rect(x, y+6, w, h, '#0007', 'rx="8"') + rect(x, y, w, h, 'url(#gold)', 'rx="8" stroke="#6b4308" stroke-width="2"');
+        out += rect(x, y+6, w, h, '#0007', 'rx="8"') + rect(x, y, w, h, 'url(#gold)', 'rx="8" stroke="var(--ink)" stroke-width="7"');
       }
       return { box: '-36 -36 1190 1190', body: out };
     },
