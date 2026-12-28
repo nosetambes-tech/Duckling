@@ -209,3 +209,23 @@ body.retro #levels-list button,body.retro #t-buttons button{border:3px solid #e6
 #t-dots{position:relative;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;padding:4px}
 #t-dots span{flex:none}
 #t-number{text-align:center;font-size:12px;color:var(--mute)}
+
+/* Textos centrados y el entrenador */
+#drill>*,#train>*{box-sizing:border-box}
+#drill>header h1,#train>header h1{flex:1;justify-content:center;text-align:center}
+#drill>header>span,#train>header>span{width:44px;flex:none}
+#drill>header>.back,#train>header>.back{width:44px;flex:none}
+.coach{display:flex;align-items:center;justify-content:center;gap:12px;padding:0 4px}
+#t-duck,#l-duck{width:88px;flex:none}
+.coach svg.badge{width:20px}
+#t-duck>svg,#l-duck>svg{display:block;width:100%;filter:url(#sketch)}
+body.retro #t-duck>svg,body.retro #l-duck>svg{filter:none}
+.bubble{position:relative;flex:1;min-width:0;background:#fff8e6;color:#24160f;border:3px solid var(--ink);border-radius:18px;padding:8px 10px;text-align:center;box-shadow:3px 5px 0 var(--ink)}
+.bubble::before{content:'';position:absolute;left:-10px;top:50%;width:14px;height:14px;margin-top:-7px;background:#fff8e6;border-left:3px solid var(--ink);border-bottom:3px solid var(--ink);transform:rotate(45deg)}
+.bubble p{margin:0;text-align:center}
+.bubble #t-goal{font-size:14px}
+.bubble #t-msg{font-weight:700;margin-top:4px;min-height:0}
+.bubble #t-tip{font-size:12px;color:#7a5a3a;margin-top:4px}
+#t-count{margin:0}
+#t-buttons{flex-wrap:nowrap;gap:6px}
+#t-buttons button{padding:9px 8px;font-size:13px;white-space:nowrap}
