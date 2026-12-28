@@ -129,6 +129,17 @@
       } catch (e) { if (e !== stop) throw e; }
       return best;
     },
+    describe(before, after) {
+      const p = before.turn, name = (r, c) => 'abcdefghi'[c] + (9 - r);
+      if (after.turn === p) return null;
+      if (after.walls.length > before.walls.length) {
+        const [o, r, c] = after.walls[after.walls.length - 1];
+        return { text: name(r, c) + o, from: `w,${r},${c}`, to: `w,${r},${c}` };
+      }
+      return { text: name(...after.pos[p]), from: `m,${before.pos[p]}`, to: `m,${after.pos[p]}` };
+    },
+    adv: s => value(s, 0) + (s.turn ? -.4 : .4), scale: 3,
+    winner: s => s.pos[0][0] === 0 ? 0 : s.pos[1][0] === 8 ? 1 : null,
     rate(before, after) {
       const p = before.turn, key = t => JSON.stringify([t.pos, t.walls]);
       const list = options(before);
@@ -137,7 +148,7 @@
       const score = t => t.pos[p][0] === goalRow(p) ? 1000 : Math.min(...options(t).map(r => r.pos[1 - p][0] === goalRow(1 - p) ? -1000 : value(r, p)));
       const quick = list.map(t => ({ t, q: value(t, p) })).sort((a, b) => b.q - a.q).slice(0, 20);
       if (!quick.some(o => key(o.t) === key(after))) quick.push({ t: after });
-      return fromScores(quick.map(o => ({ key: key(o.t), v: 100 / (1 + Math.exp(-score(o.t) / 3)) })), key(after));
+      return fromScores(quick.map(o => ({ s: o.t, key: key(o.t), v: 100 / (1 + Math.exp(-score(o.t) / 3)) })), key(after));
     },
     ai(s, level = 1) {
       const goalMove = steps(s).find(to => to[0] === goalRow(s.turn));

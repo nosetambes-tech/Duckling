@@ -102,6 +102,13 @@
     },
     click: (s, id) => play(s, +id),
     engineName: 'KataGo',
+    describe(before, after) {
+      if (after.moves.length <= before.moves.length) return null;
+      const i = after.moves[after.moves.length - 1], n = after.n;
+      return { text: i < 0 ? 'pasa' : 'ABCDEFGHJKLMNOPQRST'[i % n] + (n - (i / n | 0)), from: i, to: i };
+    },
+    winner(s) { if (s.passes < 2) return null; const [b, w] = score(s.b, s.n); return b > w ? 0 : 1; },
+    light: 1, // la barra clara es de las blancas (jugador 2)
     async rate(before, after) {
       if (after.moves.length <= before.moves.length) return null;
       const COLS = 'ABCDEFGHJKLMNOPQRST', n = before.n;
@@ -110,7 +117,7 @@
         ...s.moves.map((m, k) => `play ${k % 2 ? 'W' : 'B'} ${vertex(m)}`), 'kata-raw-nn 0'], l => l.startsWith('whiteWin '))).split(' ')[1];
       const first = await white(before), second = await white(after);
       const loss = Math.max(0, (before.turn ? first - second : second - first) * 100);
-      return { loss, best: loss < 1 };
+      return { loss, best: loss < 1, p0: (1 - second) * 100 };
     },
     // Máximo: KataGo con red neuronal b10c128
     async max(s) {

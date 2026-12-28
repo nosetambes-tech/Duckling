@@ -223,7 +223,7 @@ function renderSummary() {
 }
 // Abre el resumen una sola vez al terminar la partida
 function checkEnd() {
-  if ($('summary').classList.contains('on')) return renderSummary();
+  if ($('summary').classList.contains('on')) return other() ? undefined : renderSummary();
   if (game.shown || !over() || !game.moves.length || $('home').classList.contains('on')) return;
   game.shown = true;
   save();
@@ -323,7 +323,7 @@ window.onEngine = line => {
           pv.push(san(s, m)); s = apply(s, m);
         }
         evals[q.n] = { ...(q.score || { cp: 0, text: '0.00' }), second: q.second, best, pv: pv.join(' '), bestSan: move ? san(game.history[q.n], move) : best };
-        save(); renderBoard(); renderArrows(); renderInfo(); if ($('summary').classList.contains('on')) renderSummary();
+        save(); renderBoard(); renderArrows(); renderInfo(); if ($('summary').classList.contains('on') && !other()) renderSummary();
       } else if (move && !over()) return play(move);
     }
     pump();
@@ -421,7 +421,9 @@ function renderGames() {
 const stack = [];
 function open(id) { stack.push(id); $(id).classList.add('on'); $(id).style.zIndex = stack.length; }
 function back() { const id = stack.pop(); if (id) $(id).classList.remove('on'); return !!id; }
-function closeAll() { while (back()); }
+function closeAll() { while (stack.length && stack[stack.length - 1] !== 'play') back(); }
+// Juego de tablero abierto (null en ajedrez): las pantallas compartidas se lo pasan a él
+const other = () => stack.includes('play') ? window.boardGame : null;
 window.onBack = back; // botón Atrás de Android
 document.querySelectorAll('.back').forEach(b => b.onclick = back);
 
@@ -432,8 +434,8 @@ function applyLook() {
     if (settings.theme === 'retro') document.body.style.removeProperty(name);
     else document.body.style.setProperty(name, value);
   }
-  $('logo').src = $('home-logo').src = 'logo_' + settings.icon + '.png';
-  $('avatar').style.backgroundImage = `url(logo_${settings.icon}.png)`;
+  document.querySelectorAll('.applogo').forEach(i => i.src = 'logo_' + settings.icon + '.png');
+  document.querySelectorAll('.avatar').forEach(a => a.style.backgroundImage = `url(logo_${settings.icon}.png)`);
   native?.setIcon(settings.icon);
 }
 function showLevel() {
@@ -443,6 +445,9 @@ function showLevel() {
 }
 function renderNewScreen() {
   $('time-label').textContent = tcName(settings.tc);
+  const names = other()?.players || ['Blancas', 'Negras'];
+  [...$('side').options].forEach((o, i) => o.textContent = names[i]);
+  $('new-levels').style.display = other() ? '' : 'none';
   $('side').value = settings.side;
   document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('chosen', b.dataset.mode === settings.mode));
 }
@@ -473,6 +478,9 @@ $('open-settings').onclick = () => {
   for (const k of ['level', 'think', 'theme', 'icon']) $(k).value = settings[k];
   for (const k in SWITCHES) $('s-' + k).checked = settings[k];
   picked = settings.color; markColor();
+  // en los otros juegos se ocultan los ajustes que solo son del ajedrez
+  const chessOnly = [document.querySelector('.slider'), $('level'), $('think').parentNode, ...['computer', 'suggest', 'threats'].map(k => $('s-' + k).parentNode)];
+  chessOnly.forEach(el => el.style.display = other() ? 'none' : '');
   showLevel(); open('settings');
 };
 $('level').oninput = showLevel;
@@ -481,9 +489,10 @@ $('apply').onclick = () => {
   for (const k of ['think', 'theme', 'icon']) settings[k] = $(k).value;
   for (const k in SWITCHES) settings[k] = $('s-' + k).checked;
   settings.color = picked;
-  remember(); applyLook(); hint = null; back(); render();
+  remember(); applyLook(); hint = null; back(); render(); other()?.draw();
 };
 $('o-new').onclick = () => { renderNewScreen(); open('new-screen'); };
+$('copy').dataset.chess = $('copy').textContent;
 $('open-time').onclick = () => {
   document.querySelectorAll('[data-tc]').forEach(b => b.classList.toggle('chosen', b.dataset.tc === settings.tc));
   open('time-screen');
@@ -491,25 +500,27 @@ $('open-time').onclick = () => {
 document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { settings.mode = b.dataset.mode; remember(); renderNewScreen(); });
 $('side').onchange = () => { settings.side = $('side').value; remember(); };
 $('start').onclick = () => {
+  if (other()) return other().restart();
   if (game.moves.length && !over() && !confirm('¿Empezar otra partida? La actual se pierde si no la guardaste.')) return;
   closeAll(); newGame();
 };
-$('open-options').onclick = () => open('options');
-$('open-games').onclick = $('o-games').onclick = () => { renderGames(); open('games'); };
+$('open-options').onclick = () => { $('copy').textContent = $('copy').dataset.chess; open('options'); };
+$('open-games').onclick = $('o-games').onclick = () => { if (other()) other().games(); else renderGames(); open('games'); };
 function saveGame() {
   const name = new Date().toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' }) + ' · ' + game.moves.length + ' jugadas';
   return write('games', [{ name, ...snapshot() }, ...read('games', [])]);
 }
 $('save').onclick = () => {
+  if (other()) return other().save();
   const ok = saveGame();
   closeAll(); $('msg').textContent = ok ? 'Partida guardada' : 'No se pudo guardar';
 };
 $('sum-save').onclick = () => {
   if ($('sum-save').textContent.startsWith('✓')) return;
-  $('sum-save').textContent = saveGame() ? '✓ Guardada' : 'No se pudo guardar';
+  $('sum-save').textContent = (other() ? other().store() : saveGame()) ? '✓ Guardada' : 'No se pudo guardar';
 };
-$('sum-new').onclick = () => { closeAll(); newGame(); };
-$('sum-review').onclick = () => { closeAll(); goTo(0); };
+$('sum-new').onclick = () => { if (other()) return other().again(); closeAll(); newGame(); };
+$('sum-review').onclick = () => { closeAll(); if (other()) other().review(); else goTo(0); };
 function goTo(n) {
   if (!over()) return; // volver atrás solo al terminar
   view = n >= game.moves.length ? null : Math.max(0, n);
@@ -519,6 +530,7 @@ $('prev').onclick = () => goTo(ply() - 1);
 $('next').onclick = () => goTo(ply() + 1);
 $('strip').onclick = e => { if (e.target.dataset.n) goTo(+e.target.dataset.n); };
 $('copy').onclick = () => {
+  if (other()) { other().copy(); return closeAll(); }
   const fen = toFEN(state());
   if (native) native.copy(fen); else navigator.clipboard?.writeText(fen);
   closeAll();

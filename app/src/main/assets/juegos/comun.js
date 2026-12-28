@@ -7,7 +7,7 @@ function fromScores(list, key) {
   const others = list.filter(x => x.key !== key).map(x => x.v);
   const top = Math.max(mine.v, ...others), second = others.length ? Math.max(...others) : -Infinity;
   const best = mine.v >= top - .01;
-  return { loss: Math.max(0, top - mine.v), best, only: best && others.length > 0 && mine.v - second >= 12 };
+  return { loss: Math.max(0, top - mine.v), best, only: best && others.length > 0 && mine.v - second >= 12, top: list.find(x => x.v === top) };
 }
 const clone = x => JSON.parse(JSON.stringify(x));
 const rnd = n => Math.floor(Math.random() * n);

@@ -125,10 +125,18 @@
       if (!move) throw new Error('jugada desconocida ' + line);
       return apply(s, move);
     },
+    describe(before, after) {
+      const [from, to] = after.last || [];
+      if (from === undefined || after.turn === before.turn) return null;
+      const count = s => s.b.filter(v => v).length, sq = i => (i >> 1) + 1;
+      return { text: sq(from) + (count(after) < count(before) ? 'x' : '-') + sq(to), from, to };
+    },
+    adv: s => (s.turn ? -1 : 1) * score(s) / 100, scale: 1.5,
+    winner(s) { return !moves(s).length ? 1 - s.turn : null; },
     rate(before, after) {
       const list = moves(before), key = after.b.join();
       const win = v => 100 / (1 + Math.exp(-v / 150)), deadline = Date.now() + 1500;
-      const scored = list.map(m => { const t = apply(before, m); return { key: t.b.join(), v: win(-search(t, 3, -Infinity, Infinity, deadline)) }; });
+      const scored = list.map(m => { const t = apply(before, m); return { s: t, key: t.b.join(), v: win(-search(t, 3, -Infinity, Infinity, deadline)) }; });
       return fromScores(scored, key);
     },
     ai(s, level = 1) {

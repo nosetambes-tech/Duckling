@@ -8,12 +8,12 @@
 </head>
 <body>
 <main>
-  <header class="top"><button class="ico" id="open-new" aria-label="Menú de juegos">←</button><h1><img id="logo" src="logo_clasico.png" alt="">Duckling Chess</h1><button class="ico" id="open-settings" aria-label="Ajustes">⚙</button></header>
+  <header class="top"><button class="ico" id="open-new" aria-label="Menú de juegos">←</button><h1><img id="logo" class="applogo" src="logo_clasico.png" alt="">Duckling Chess</h1><button class="ico" id="open-settings" aria-label="Ajustes">⚙</button></header>
   <div id="strip"></div>
   <div id="bar"><div id="fill"></div><span id="eval">0.00</span></div>
   <div id="comment"><span id="c-left"></span><span id="c-right"></span></div>
   <div id="line"></div>
-  <div class="player"><div id="avatar"></div><div><b id="rival">Máximo</b> <span id="elo">3200</span><div id="msg"></div></div><time id="clock-top"></time></div>
+  <div class="player"><div class="avatar" id="avatar"></div><div><b id="rival">Máximo</b> <span id="elo">3200</span><div id="msg"></div></div><time id="clock-top"></time></div>
   <div id="boardwrap"><div id="board"></div><svg id="arrows" viewBox="0 0 800 800"></svg></div>
   <div class="player mine"><div id="draw-tools"><button id="draw">✎ Flechas</button><button id="clear">Borrar</button><button id="flip">Girar</button></div><time id="clock-bottom"></time></div>
   <div id="nav"><button id="prev" aria-label="Jugada anterior">‹</button><span id="current"></span><button id="next" aria-label="Jugada siguiente">›</button></div>
@@ -24,27 +24,33 @@
 </main>
 
 <div class="screen on" id="home">
-  <header class="top"><span></span><h1><img id="home-logo" src="logo_clasico.png" alt="">Duckling Juegos</h1><button class="ico" id="home-settings" aria-label="Ajustes">⚙</button></header>
+  <header class="top"><span></span><h1><img id="home-logo" class="applogo" src="logo_clasico.png" alt="">Duckling Juegos</h1><button class="ico" id="home-settings" aria-label="Ajustes">⚙</button></header>
   <div class="seg" id="levels"><button data-l="0">Fácil</button><button data-l="1">Medio</button><button data-l="2">Difícil</button><button data-l="3">Máximo</button></div>
   <div id="tiles"></div>
-  <label class="field">Modo (excepto ajedrez)<select id="vs"><option value="cpu">Contra el ordenador</option><option value="two">2 jugadores, un teléfono</option></select></label>
 </div>
 
 <div class="screen" id="play">
-  <header class="top"><button class="ico back" aria-label="Menú">←</button><h2 id="g-title"></h2><button class="ico" id="g-new" aria-label="Nueva partida">↻</button></header>
-  <div class="card-player" id="p1"></div>
+  <header class="top"><button class="ico back" aria-label="Menú de juegos">←</button><h1><img class="applogo" src="logo_clasico.png" alt=""><span id="g-title"></span></h1><button class="ico" id="g-settings" aria-label="Ajustes">⚙</button></header>
+  <div id="g-strip"></div>
+  <div id="g-bar"><div id="g-fill"></div><span id="g-eval"></span></div>
+  <div id="g-comment"><span id="g-left"></span><span id="g-right"></span></div>
+  <div class="player"><div class="avatar"></div><div><b id="g-rival"></b> <span id="g-elo"></span><div id="g-status"></div></div><time id="g-top"></time></div>
   <svg id="g-board"></svg>
-  <div class="card-player" id="p0"></div>
-  <div id="g-status"></div>
-  <div id="g-marks"></div>
-  <div id="g-stats"></div>
+  <div class="player mine"><div id="g-tools"><button id="g-draw">✎ Flechas</button><button id="g-clear">Borrar</button><button id="g-flip">Girar</button></div><time id="g-bottom"></time></div>
+  <div id="g-info"></div>
   <div id="g-buttons"></div>
   <p id="g-help"></p>
+  <div id="g-nav"><button id="g-prev" aria-label="Jugada anterior">‹</button><span id="g-current"></span><button id="g-next" aria-label="Jugada siguiente">›</button></div>
+  <footer>
+    <button id="g-options"><i>☰</i>Opciones</button><button id="g-resign"><i id="g-resign-icon">⚑</i><span id="g-resign-text">Rendirse</span></button>
+    <button id="g-hint"><i>✦</i>Pista</button>
+  </footer>
   <div id="cover"><h2 id="cover-text"></h2><button class="wide green" id="cover-ok">Estoy listo</button></div>
 </div>
 
 <div class="screen" id="new-screen">
   <header class="top"><button class="ico back">←</button><h2>Nueva partida</h2><span></span></header>
+  <div class="seg" id="new-levels"><button data-l="0">Fácil</button><button data-l="1">Medio</button><button data-l="2">Difícil</button><button data-l="3">Máximo</button></div>
   <button class="wide" id="open-time">⏱ <span id="time-label">10 min</span> ⌄</button>
   <button class="wide green" id="start">Empezar partida</button>
   <button class="wide" data-mode="cpu">🖥 Contra el ordenador</button>

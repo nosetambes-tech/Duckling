@@ -13,52 +13,230 @@
     ['naval', 'Batalla naval', '#3b8fd0', '#123f6d', '<path d="M8 62h84L78 82H24z" fill="url(#steel)" stroke="#1d232b" stroke-width="3"/>' + rect(34, 46, 30, 16, 'url(#steel)', 'rx="3" stroke="#1d232b" stroke-width="3"') + rect(46, 28, 8, 18, 'var(--ink)') + disc(78, 24, 12, 'black') + '<path d="M82 14l6-8" stroke="var(--hint)" stroke-width="4" stroke-linecap="round"/><path d="M6 88q11-8 22 0t22 0 22 0 22 0" fill="none" stroke="var(--foam)" stroke-width="4"/>']
   ];
   const NAMES = ['Fácil', 'Medio', 'Difícil', 'Máximo'];
-  let note = '', turnId = 0, judging = false, session = 0;
-  let level = read('dificultad', 1);
-  let id = null, data, ui = { sel: -1 }, timer = null;
   const home = $('home');
+  let level = read('dificultad', 1);
+  let id = null, data, view = null, ui, timer = null, turnId = 0, session = 0;
+  let judging = false, hinting = false, note = '', hint = null, drawing = false, dragFrom = null;
   const g = () => GAMES[id];
-  const cpuTurn = () => data.mode === 'cpu' && g().turn(data.state) === 1;
+  const cpu = () => data.mode === 'cpu';
+  const cpuTurn = () => cpu() && g().turn(data.state) !== data.me;
+  const ended = () => data.ended || g().over(data.state);
+  const winner = () => data.ended ? data.won : g().winner(data.state);
   const persist = () => write('juego-' + id, data);
+  const playing = () => $('play').classList.contains('on');
+  // estado sin las listas largas, para repasar la partida
+  const snap = s => { const { seen, queue, history, ...rest } = s; return rest; };
+  const who = p => cpu() ? (p === data.me ? 'Tú' : 'Ordenador') : g().players[p];
+  const shownPly = () => view ?? data.log.length;
+  const shownState = () => view === null ? data.state : view ? data.log[view - 1].s : data.first;
 
-  function start(mode = $('vs').value, lv = level) {
-    clearTimeout(timer); timer = null; turnId++; note = ''; session++; judging = false;
-    data = { mode, level: lv, state: g().setup(), marks: [], loss: [0, 0] };
-    ui = { sel: -1, dir: 'h' };
+  function reset() {
+    clearTimeout(timer); timer = null; turnId++; session++;
+    judging = hinting = drawing = false; view = null; note = ''; hint = dragFrom = null;
     $('cover').classList.remove('on');
+    $('g-draw').classList.remove('on');
+  }
+  function start(mode = settings.mode, lv = level) {
+    reset();
+    const [min, inc] = settings.tc.split('+').map(Number);
+    const me = mode === 'cpu' && settings.side === 'b' ? 1 : 0;
+    const state = g().setup();
+    if (state.placing) state.turn = me; // primero coloca sus naves la persona
+    data = { mode, level: lv, me, state, first: null, log: [], part: [], arrows: [], ended: null, won: null,
+      flipped: me === 1 && id !== 'naval', clock: min ? { t: [min * 60000, min * 60000], inc: inc * 1000 } : null };
+    ui = { sel: -1, dir: 'h' };
     persist(); draw(); schedule();
+  }
+  function load(saved) {
+    reset();
+    data = JSON.parse(JSON.stringify(saved));
+    ui = { sel: -1, dir: 'h' };
+    persist(); draw(); schedule();
+    if (g().handoff && !cpu() && data.log.length && !ended()) cover('Turno de ' + g().players[data.state.turn]);
+  }
+  function cover(message) {
+    $('g-board').innerHTML = '';
+    $('cover-text').textContent = message;
+    $('cover').classList.add('on');
+  }
+
+  // ---------- Dibujo ----------
+  const flip = (x, y, box) => data.flipped ? [2 * box[0] + box[2] - x, 2 * box[1] + box[3] - y] : [x, y];
+  function spot(cell, box) {
+    const el = cell === null || cell === undefined ? null : $('g-board').querySelector(`[data-c="${cell}"]`);
+    if (!el) return null;
+    const b = el.getBBox();
+    // en los puntos largos del backgammon se señala junto a su base
+    const y = b.height > b.width * 3 ? b.y + b.height * (b.y < 400 ? .25 : .75) : b.y + b.height / 2;
+    const [x, cy] = flip(b.x + b.width / 2, y, box);
+    return { x, y: cy, w: b.width, h: Math.min(b.width, b.height) };
+  }
+  function arrow(a, b, color, size) {
+    if (!a || !b) return '';
+    if (Math.hypot(b.x - a.x, b.y - a.y) < 1) return circle(a.x, a.y, size * 1.6, 'none', `stroke="${color}" stroke-width="${size * .6}" opacity=".85"`);
+    const len = Math.hypot(b.x - a.x, b.y - a.y), ux = (b.x - a.x) / len, uy = (b.y - a.y) / len;
+    const bx = b.x - ux * size * 1.8, by = b.y - uy * size * 1.8;
+    return `<g opacity=".8"><line x1="${a.x}" y1="${a.y}" x2="${bx}" y2="${by}" stroke="${color}" stroke-width="${size}"/><polygon points="${b.x},${b.y} ${bx - uy * size * 1.5},${by + ux * size * 1.5} ${bx + uy * size * 1.5},${by - ux * size * 1.5}" fill="${color}"/></g>`;
+  }
+  function drawBoard() {
+    const game = g(), s = shownState(), n = shownPly(), entry = n ? data.log[n - 1] : null;
+    ui.cpu = cpu(); ui.me = data.me;
+    ui.as = view === null ? undefined : (entry || data.log[0])?.p;
+    const v = game.svg(s, view === null ? ui : { ...ui, sel: -1 });
+    const box = v.box.split(' ').map(Number), svgEl = $('g-board');
+    svgEl.setAttribute('viewBox', v.box);
+    const turn = data.flipped ? `transform="rotate(180 ${box[0] + box[2] / 2} ${box[1] + box[3] / 2})"` : '';
+    svgEl.innerHTML = `<g ${turn}>${v.body}</g>`;
+    if (data.flipped) svgEl.querySelectorAll('text').forEach(t => t.setAttribute('transform', `rotate(180 ${t.getAttribute('x')} ${t.getAttribute('y')})`));
+    // encima: ícono de calidad, mejor jugada, pista y flechas propias
+    const viewer = cpu() ? data.me : ui.as ?? s.turn;
+    const at = (cell, mover) => spot(game.cell ? game.cell(cell, mover, s, viewer) : cell, box);
+    const size = box[2] / 55;
+    let out = '';
+    if (settings.comments && entry?.k != null) {
+      const t = at(entry.to, entry.p);
+      if (t) out += badge(entry.k).replace('class="badge"', `x="${t.x + t.w * .08}" y="${t.y - t.h * .6}" width="${box[2] / 19}" height="${box[2] / 19}"`);
+    }
+    if (ended() && entry?.best) out += arrow(at(entry.best.from, entry.p), at(entry.best.to, entry.p), '#3fbf57', size);
+    if (hint && view === null) out += arrow(at(hint.from, hint.p), at(hint.to, hint.p), '#8fce3c', size);
+    out += data.arrows.map(([a, b]) => arrow(spot(a, box), spot(b, box), '#f2a33a', size)).join('');
+    svgEl.insertAdjacentHTML('beforeend', `<g pointer-events="none">${out}</g>`);
+  }
+
+  function drawInfo() {
+    const game = g(), end = ended(), n = shownPly(), s = shownState(), entry = n ? data.log[n - 1] : null;
+    $('g-title').textContent = game.title;
+    $('g-help').textContent = game.help;
+    const rivalSide = cpu() ? 1 - data.me : 1;
+    $('g-rival').textContent = cpu() ? (data.level === 3 ? 'Máximo' : 'Ordenador') : 'En persona';
+    $('g-elo').textContent = cpu() ? (data.level === 3 ? game.engineName || '' : NAMES[data.level]) : '2 jugadores';
+    $('g-status').textContent = end || (view !== null ? 'Revisando jugadas' : note || data.state.msg ||
+      (data.state.placing ? 'Coloca tus naves' : !cpu() ? 'Turno: ' + game.players[game.turn(data.state)] : cpuTurn() ? 'Pensando…' : 'Tu turno'));
+    $('g-info').textContent = [0, 1].map(p => who(p) + ': ' + game.info(s, p)).join('  ·  ');
+
+    // barra de ventaja
+    $('g-bar').style.display = settings.evalbar ? '' : 'none';
+    const light = game.light || 0, win = winner();
+    let p0, label;
+    if (n === data.log.length && end) { p0 = win === 0 ? 100 : win === 1 ? 0 : 50; label = win === null || win === undefined ? 'Tablas' : 'Ganan: ' + who(win); }
+    else if (game.adv) {
+      const a = s.placing ? 0 : game.adv(s), shown = light ? -a : a;
+      p0 = 100 / (1 + Math.exp(-a / game.scale)); label = (shown > 0 ? '+' : '') + shown.toFixed(1);
+    } else {
+      p0 = entry?.p0 ?? 50; label = entry && entry.p0 === undefined ? '…' : Math.round(light ? 100 - p0 : p0) + '%';
+    }
+    $('g-fill').style.width = (light ? 100 - p0 : p0) + '%';
+    $('g-eval').textContent = label;
+
+    // última jugada calificada
+    let j = n - 1;
+    if (!end) while (j >= 0 && cpu() && data.log[j].p !== data.me) j--;
+    const e = settings.comments && j >= 0 ? data.log[j] : null;
+    const grade = e && e.k != null ? GRADES[e.k] : null;
+    $('g-left').innerHTML = !e ? '' : `${Math.floor(j / 2) + 1}. ${e.text} ${grade ? badge(e.k) + ` <b style="color:${grade[1]}">${grade[0]}</b>` : judging && j === data.log.length - 1 ? '<b>Analizando…</b>' : ''}`;
+    $('g-right').innerHTML = grade && e.bestText && e.k > 2 ? `${e.bestText} era <b>Mejor</b>` : '';
+
+    const strip = $('g-strip');
+    strip.innerHTML = data.log.map((m, i) => {
+      const c = (settings.comments || end) && m.k != null ? GRADES[m.k][1] : null;
+      return (i % 2 ? '' : `<em>${i / 2 + 1}.</em>`) + `<span data-n="${i + 1}" class="${i + 1 === n ? 'on' : ''}"${c ? ` style="background:${c};color:#1c120b"` : ''}>${m.text}</span>`;
+    }).join('');
+    strip.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+
+    $('g-nav').style.display = end ? '' : 'none';
+    $('g-current').textContent = n ? Math.ceil(n / 2) + (n % 2 ? '. ' : '… ') + data.log[n - 1].text : 'Inicio';
+    $('g-resign').disabled = !data.log.length;
+    $('g-resign-icon').textContent = end ? '★' : '⚑';
+    $('g-resign-text').textContent = end ? 'Resumen' : 'Rendirse';
+    $('g-hint').disabled = !settings.hints || !!end;
+    $('g-buttons').innerHTML = end || view !== null || cpuTurn() ? '' :
+      (game.buttons?.(data.state, ui) || []).map(([key, text]) => `<button data-b="${key}">${text}</button>`).join('');
+    drawClocks(rivalSide);
+  }
+
+  function drawClocks(rival = cpu() ? 1 - data.me : 1) {
+    const fmt = ms => { const t = Math.ceil(ms / 1000); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+    for (const [el, p] of [['g-top', rival], ['g-bottom', 1 - rival]]) {
+      $(el).textContent = data.clock ? fmt(data.clock.t[p]) : '';
+      $(el).classList.toggle('on', !ended() && data.log.length > 0 && g().turn(data.state) === p);
+    }
   }
 
   function draw() {
-    const game = g(), s = data.state, end = game.over(s), cpu = data.mode === 'cpu';
-    ui.cpu = cpu;
-    $('g-title').textContent = game.title;
-    $('g-help').textContent = game.help;
-    for (const p of [0, 1]) {
-      const name = !cpu ? game.players[p] : p ? 'Ordenador · ' + NAMES[data.level] + (data.level === 3 && game.engineName ? ' (' + game.engineName + ')' : '') : 'Tú';
-      const active = !end && game.turn(s) === p;
-      $('p' + p).className = 'card-player' + (active ? ' on' : '');
-      $('p' + p).innerHTML = svg(disc(50, 46, 40, game.chip[p])).repeat(1) + `<div><b>${name}</b><small>${game.info(s, p)}</small></div>` + (active ? `<em>${cpuTurn() ? 'Pensando…' : 'Juega'}</em>` : '');
+    if (!id || !playing()) return;
+    if (!$('cover').classList.contains('on')) drawBoard();
+    drawInfo();
+    checkEnd();
+  }
+
+  // ---------- Resumen ----------
+  function renderSummary() {
+    const win = winner(), decided = win === 0 || win === 1;
+    $('sum-logo').src = 'logo_' + settings.icon + '.png';
+    $('sum-title').textContent = !decided ? 'Tablas' : !cpu() ? 'Ganan: ' + g().players[win] : win === data.me ? '¡Ganaste!' : 'Ganó el ordenador';
+    $('sum-reason').textContent = ended() + ' · ' + Math.ceil(data.log.length / 2) + ' jugadas';
+    const sides = cpu() ? [data.me, 1 - data.me] : [0, 1];
+    const [a, b] = sides.map(p => {
+      const list = data.log.filter(m => m.p === p && m.k != null);
+      const total = list.reduce((sum, m) => sum + ([0, 1, 2, 5].includes(m.k) ? 100 : Math.max(0, Math.min(100, 103.17 * Math.exp(-0.04354 * m.loss) - 3.17))), 0);
+      return { accuracy: list.length ? Math.round(total / list.length) + '%' : '–', count: k => list.filter(m => m.k === k).length };
+    });
+    const row = (label, x, y) => `<tr><td>${label}</td><td>${x}</td><td>${y}</td></tr>`;
+    // "Brillante" y "Teoría" solo existen en ajedrez
+    $('sum-stats').innerHTML = `<table><tr><th></th><th>${who(sides[0])}</th><th>${who(sides[1])}</th></tr>` + row('Precisión', a.accuracy, b.accuracy) +
+      GRADES.map(([label], k) => k === 0 || k === 5 ? '' : row(badge(k) + label, a.count(k), b.count(k))).join('') + '</table>';
+  }
+  function showSummary() {
+    closeAll();
+    $('sum-save').textContent = 'Guardar partida';
+    renderSummary();
+    open('summary');
+  }
+  // Abre el resumen una sola vez al terminar (después de calificar la última jugada)
+  function checkEnd() {
+    if ($('summary').classList.contains('on')) return renderSummary();
+    if (data.shown || judging || !ended() || !data.log.length) return;
+    data.shown = true;
+    persist();
+    showSummary();
+  }
+
+  // ---------- Jugadas ----------
+  function commit(next) {
+    const before = data.state, game = g(), p = game.turn(before);
+    const step = game.describe(before, next);
+    // backgammon: recuerda cómo estaba al tirar los dados para calificar el turno completo
+    if (next.dice?.length && !before.dice?.length) data.turnStart = next;
+    data.state = next; ui.sel = -1; hint = null; note = ''; data.arrows = [];
+    let entry = null;
+    if (step && !data.first) data.first = snap(before);
+    if (game.perTurn) {
+      if (step) data.part.push(step);
+      if (game.turn(next) !== p || game.over(next)) {
+        const last = data.part[data.part.length - 1];
+        data.first ||= snap(before);
+        entry = { p, text: data.part.map(x => x.text).join(' ') || 'pasa', from: last?.from, to: last?.to };
+        data.part = [];
+      } else data.turnProgress = true;
+    } else if (step) entry = { p, ...step };
+    if (entry) {
+      entry.s = snap(next);
+      data.log.push(entry);
+      if (data.clock && data.log.length > 1) data.clock.t[p] += data.clock.inc;
     }
-    $('g-status').textContent = end || note || s.msg || '';
-    const marks = data.marks || [], who = p => cpu ? (p ? 'Ordenador' : 'Tú') : game.players[p];
-    const last = marks[marks.length - 1];
-    $('g-marks').innerHTML = !last ? '' : `<div class="verdict">${badge(last.k)} <b style="color:${GRADES[last.k][1]}">${GRADES[last.k][0]}</b> <span>${who(last.p)}</span></div>` +
-      `<div class="trail">${marks.slice(-14).map(m => badge(m.k)).join('')}</div>`;
-    const count = (p, k) => marks.filter(m => m.p === p && m.k === k).length;
-    $('g-stats').innerHTML = !end || !marks.length ? '' : `<table><tr><th>Cómo te fue</th><th>${who(0)}</th><th>${who(1)}</th></tr>` +
-      GRADES.map(([label], k) => count(0, k) + count(1, k) ? `<tr><td>${badge(k)}${label}</td><td>${count(0, k)}</td><td>${count(1, k)}</td></tr>` : '').join('') + '</table>';
-    const view = game.svg(s, ui);
-    $('g-board').setAttribute('viewBox', view.box);
-    $('g-board').innerHTML = view.body;
-    const buttons = cpuTurn() ? [] : [...(game.buttons?.(s, ui) || [])];
-    if (end) buttons.push(['again', 'Jugar otra vez']);
-    $('g-buttons').innerHTML = buttons.map(([key, label]) => `<button data-b="${key}">${label}</button>`).join('');
+    persist();
+    if (entry) judge(entry, before, next, data.turnStart);
+    draw();
+    if (game.handoff && !cpu() && game.turn(next) !== p && !ended()) {
+      // se muestra el resultado del disparo antes de tapar las naves
+      cover((next.msg ? next.msg + ' ' : '') + 'Pasa el teléfono: turno de ' + game.players[next.turn]);
+    }
+    schedule();
   }
 
   // Califica la jugada; el ordenador espera a que termine
-  function judge(before, next, turnStart) {
-    const game = g(), mine = session, p = game.turn(before);
+  function judge(entry, before, next, turnStart) {
+    const game = g(), mine = session;
     judging = true;
     new Promise(r => setTimeout(r, 40))
       .then(() => mine === session ? game.rate(before, next, turnStart) : null)
@@ -67,37 +245,27 @@
         if (mine !== session) return;
         judging = false;
         if (r) {
-          (data.marks ||= []).push({ p, k: classify({ ...r, prevLoss: data.loss?.[1 - p] }) });
-          (data.loss ||= [0, 0])[p] = r.loss;
+          const i = data.log.indexOf(entry);
+          entry.loss = r.loss;
+          entry.k = classify({ ...r, prevLoss: data.log[i - 1]?.loss });
+          if (r.p0 !== undefined) entry.p0 = r.p0;
+          if (r.top?.text) entry.bestText = r.top.text;
+          if (r.top?.s) {
+            const best = game.describe(before, r.top.s);
+            if (best) { entry.bestText = best.text; if (!r.best) entry.best = { from: best.from, to: best.to }; }
+          }
           persist();
-          if (!$('cover').classList.contains('on')) draw();
         }
-        schedule();
+        draw(); schedule();
       });
-  }
-
-  function commit(next) {
-    const before = data.state, game = g();
-    // backgammon: recuerda cómo estaba al tirar los dados para calificar el turno completo
-    if (next.dice?.length && !before.dice?.length) data.turnStart = next;
-    data.state = next; ui.sel = -1;
-    persist(); draw();
-    judge(before, next, data.turnStart);
-    if (game.handoff && data.mode === 'two' && next.turn !== before.turn && !game.over(next)) {
-      // se muestra el resultado del disparo antes de tapar las naves
-      $('g-board').innerHTML = '';
-      $('cover-text').textContent = (next.msg ? next.msg + ' ' : '') + 'Pasa el teléfono: turno de ' + game.players[next.turn];
-      $('cover').classList.add('on');
-    }
-    schedule();
   }
 
   // El ordenador juega con una pequeña pausa para que se vea cada paso
   function schedule() {
-    if (timer || judging || !id || !$('play').classList.contains('on') || !cpuTurn() || g().over(data.state)) return;
+    if (timer || judging || !id || !playing() || !cpuTurn() || ended()) return;
     const mine = ++turnId;
     timer = setTimeout(async () => {
-      const alive = () => mine === turnId && $('play').classList.contains('on') && cpuTurn();
+      const alive = () => mine === turnId && playing() && cpuTurn() && !ended();
       const game = g(), s = data.state;
       let next = null;
       if (alive()) {
@@ -111,45 +279,150 @@
     }, 700);
   }
 
-  function openGame(key) {
-    if (key === 'ajedrez') { home.classList.remove('on'); render(); return; }
-    id = key;
-    clearTimeout(timer); timer = null; turnId++; note = ''; session++; judging = false;
-    const saved = read('juego-' + id, null);
-    open('play');
+  // El reloj corre desde la primera jugada
+  let tickAt = Date.now();
+  setInterval(() => {
+    const now = Date.now(), delta = now - tickAt;
+    tickAt = now;
+    if (!id || !data?.clock || !playing() || !data.log.length || ended() || document.hidden || $('cover').classList.contains('on')) return;
+    const p = g().turn(data.state);
+    data.clock.t[p] = Math.max(0, data.clock.t[p] - delta);
+    if (!data.clock.t[p]) finish('Se acabó el tiempo', 1 - p);
+    else drawClocks();
+    persist();
+  }, 200);
+  document.addEventListener('visibilitychange', () => { tickAt = Date.now(); });
+
+  function finish(reason, won) {
+    clearTimeout(timer); timer = null; turnId++; hint = null;
+    data.ended = reason + ': ganan ' + g().players[won].toLowerCase(); data.won = won;
     $('cover').classList.remove('on');
-    if (saved && saved.mode === $('vs').value && (saved.mode === 'two' || saved.level === level) && !g().over(saved.state)) {
-      data = saved; ui = { sel: -1, dir: 'h' }; draw(); schedule();
-      if (g().handoff && data.mode === 'two' && data.state.fleets[0].length) {
-        $('g-board').innerHTML = '';
-        $('cover-text').textContent = 'Turno de ' + g().players[data.state.turn];
-        $('cover').classList.add('on');
-      }
-    } else start();
+    persist(); draw();
   }
 
+  function goTo(n) {
+    if (!ended() || !data.log.length) return; // volver atrás solo al terminar
+    view = n >= data.log.length ? null : Math.max(0, n);
+    hint = null; ui.sel = -1; draw();
+  }
+
+  // ---------- Partidas guardadas ----------
+  const saved = () => read('saved-' + id, []);
+  function store() {
+    const name = new Date().toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' }) + ' · ' + data.log.length + ' jugadas';
+    return write('saved-' + id, [{ name, data }, ...saved()]);
+  }
+  function renderList() {
+    const games = saved(), list = $('list');
+    list.innerHTML = games.length ? '' : '<p>Todavía no hay partidas guardadas.</p>';
+    games.forEach((item, i) => {
+      const row = document.createElement('div');
+      row.className = 'game';
+      row.innerHTML = '<span></span><button>Abrir</button><button>Borrar</button>';
+      row.children[0].textContent = item.name;
+      row.children[1].onclick = () => { closeAll(); load(item.data); };
+      row.children[2].onclick = () => {
+        if (!confirm('¿Borrar esta partida?')) return;
+        games.splice(i, 1); write('saved-' + id, games); renderList();
+      };
+      list.appendChild(row);
+    });
+  }
+
+  // Lo que usan las pantallas compartidas con el ajedrez
+  window.boardGame = {
+    get players() { return g().players; },
+    draw, store, games: renderList,
+    restart() {
+      if (data.log.length && !ended() && !confirm('¿Empezar otra partida? La actual se pierde si no la guardaste.')) return;
+      closeAll(); start();
+    },
+    again() { closeAll(); start(data.mode, data.level); },
+    save() { const ok = store(); closeAll(); note = ok ? 'Partida guardada' : 'No se pudo guardar'; drawInfo(); },
+    review() { goTo(0); },
+    copy() {
+      const text = data.log.map((m, i) => (i % 2 ? '' : i / 2 + 1 + '. ') + m.text).join(' ');
+      if (native) native.copy(text); else navigator.clipboard?.writeText(text);
+    }
+  };
+
+  // ---------- Toques ----------
+  const cellAt = e => document.elementFromPoint(e.clientX, e.clientY)?.closest('#g-board [data-c]')?.dataset.c;
+  function toggleArrow(a, b) {
+    const i = data.arrows.findIndex(([x, y]) => x === a && y === b);
+    if (i < 0) data.arrows.push([a, b]); else data.arrows.splice(i, 1);
+    persist(); dragFrom = null; draw();
+  }
+  $('g-board').onpointerdown = e => {
+    const c = drawing ? cellAt(e) : undefined;
+    if (c === undefined) return;
+    e.target.releasePointerCapture?.(e.pointerId);
+    if (dragFrom !== null && dragFrom !== c) toggleArrow(dragFrom, c); else dragFrom = c;
+  };
+  $('g-board').onpointerup = e => {
+    const c = drawing ? cellAt(e) : undefined;
+    if (c !== undefined && dragFrom !== null && dragFrom !== c) toggleArrow(dragFrom, c);
+  };
   $('g-board').onclick = e => {
     const cell = e.target.closest('[data-c]');
-    if (!cell || judging || cpuTurn() || g().over(data.state)) return;
+    if (drawing || !cell || view !== null || judging || cpuTurn() || ended()) return;
     const next = g().click(data.state, cell.dataset.c, ui);
     if (next) commit(next); else draw();
   };
   $('g-buttons').onclick = e => {
     const key = e.target.dataset.b;
-    if (!key || judging) return;
-    if (key === 'again') return start(data.mode, data.level);
-    ui.cpu = data.mode === 'cpu';
+    if (!key || judging || cpuTurn()) return;
+    ui.cpu = cpu(); ui.me = data.me;
     const next = g().press(data.state, key, ui);
     if (!next) return draw();
-    if (['size', 'random', 'clear'].includes(key)) { data.state = next; persist(); draw(); }
+    if (key === 'size') { data.state = next; data.log = []; data.first = null; data.arrows = []; persist(); draw(); schedule(); }
+    else if (['random', 'clear'].includes(key)) { data.state = next; persist(); draw(); }
     else commit(next);
   };
-  $('g-new').onclick = () => { if (confirm('¿Empezar una partida nueva?')) start(data.mode, data.level); };
+  $('g-draw').onclick = () => { drawing = !drawing; dragFrom = null; ui.sel = -1; $('g-draw').classList.toggle('on', drawing); draw(); };
+  $('g-clear').onclick = () => { data.arrows = []; dragFrom = null; persist(); draw(); };
+  $('g-flip').onclick = () => { data.flipped = !data.flipped; persist(); draw(); };
+  $('g-prev').onclick = () => goTo(shownPly() - 1);
+  $('g-next').onclick = () => goTo(shownPly() + 1);
+  $('g-strip').onclick = e => { if (e.target.dataset.n) goTo(+e.target.dataset.n); };
+  $('g-settings').onclick = () => $('open-settings').click();
+  $('g-options').onclick = () => { $('copy').textContent = 'Copiar jugadas'; open('options'); };
+  $('g-resign').onclick = () => {
+    if (ended()) return showSummary();
+    if (!confirm('¿Seguro que quieres rendirte?')) return;
+    const loser = cpu() ? data.me : g().turn(data.state);
+    finish('Rendición', 1 - loser);
+  };
+  $('g-hint').onclick = () => {
+    const s = data.state;
+    if (hinting || judging || cpuTurn() || view !== null || ended()) return;
+    if (s.placing || (g().perTurn && !s.dice.length)) { note = s.placing ? 'Primero coloca tus naves' : 'Primero tira los dados'; return drawInfo(); }
+    const game = g(), mine = session, p = game.turn(s);
+    hinting = true; note = 'Buscando pista…'; drawInfo();
+    setTimeout(async () => {
+      let next;
+      try { next = await game.max(s); }
+      catch (e) { if (mine === session) next = game.ai(s, 2); }
+      if (mine !== session) return;
+      hinting = false; note = '';
+      const step = next && s === data.state ? game.describe(s, next) : null;
+      if (step) { hint = { ...step, p }; note = 'Pista: ' + step.text; }
+      draw();
+    }, 40);
+  };
   $('cover-ok').onclick = () => { $('cover').classList.remove('on'); draw(); };
+
+  function openGame(key) {
+    if (key === 'ajedrez') { home.classList.remove('on'); render(); return; }
+    id = key; reset();
+    open('play');
+    const last = read('juego-' + id, null);
+    if (last?.log && !(last.ended || g().over(last.state))) load(last); else start();
+  }
 
   $('tiles').innerHTML = TILES.map(([key, name, a, b, art]) => `<button data-g="${key}" style="--a:${a};--b:${b}">${svg(art)}<span>${name}</span></button>`).join('');
   const markLevel = () => document.querySelectorAll('[data-l]').forEach(b => b.classList.toggle('chosen', +b.dataset.l === level));
-  $('levels').onclick = e => {
+  $('levels').onclick = $('new-levels').onclick = e => {
     if (!e.target.dataset.l) return;
     level = +e.target.dataset.l; write('dificultad', level); markLevel();
     // en ajedrez la dificultad fija el nivel de Stockfish (se puede afinar en Ajustes)
@@ -159,8 +432,6 @@
   };
   markLevel();
   $('tiles').onclick = e => { const b = e.target.closest('[data-g]'); if (b) openGame(b.dataset.g); };
-  $('vs').value = read('vs', 'cpu');
-  $('vs').onchange = () => write('vs', $('vs').value);
   $('home-settings').onclick = () => $('open-settings').click();
   $('open-new').onclick = () => home.classList.add('on');
   // Botón Atrás: cierra pantallas, luego vuelve al menú y por último sale

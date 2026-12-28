@@ -75,7 +75,25 @@
     }
     return v;
   }
+  const label = m => (m.from === 24 ? 'barra' : m.from + 1) + '/' + (m.to < 0 ? 'fuera' : m.to + 1);
   GAMES.backgammon = {
+    perTurn: true,
+    describe(before, after) {
+      const p = before.turn;
+      let from, to;
+      if (after.bar[p] < before.bar[p]) from = 24;
+      if (after.off[p] > before.off[p]) to = -1;
+      for (let r = 0; r < 24; r++) {
+        const d = count(after, p, r) - count(before, p, r);
+        if (d < 0) from = r;
+        if (d > 0) to = r;
+      }
+      return from === undefined || to === undefined ? null : { text: label({ from, to }), from, to };
+    },
+    // las casillas se numeran según quién tiene el turno en pantalla
+    cell: (id, mover, s) => id < 0 || id > 23 || s.turn === mover ? id : 23 - id,
+    adv: s => (value(s, 0) - value(s, 1)) / 20, scale: 4,
+    winner: s => s.off[0] === 15 ? 0 : s.off[1] === 15 ? 1 : null,
     title: 'Backgammon', players: ['Blancas', 'Negras'], noUndo: true, legal, roll, move,
     help: 'Tira los dados, toca una ficha y luego su destino. Sin dado de doblaje.',
     setup() {
@@ -163,7 +181,7 @@
       const p = start.turn, key = t => JSON.stringify([t.pts, t.bar, t.off]);
       const all = plans(start);
       if (!all[0].path.length) return null;
-      return fromScores(all.map(o => ({ key: key(o.end), v: value(o.end, p) * 1.1 })), key(after));
+      return fromScores(all.map(o => ({ text: o.path.map(label).join(' '), key: key(o.end), v: value(o.end, p) * 1.1 })), key(after));
     },
     ai(s, level = 1) {
       if (!s.dice.length) return roll(s);

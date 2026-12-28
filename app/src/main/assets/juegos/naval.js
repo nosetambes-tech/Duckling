@@ -89,7 +89,7 @@
       const n = clone(s);
       if (id === 'random') n.fleets[s.turn] = fleet();
       else if (id === 'clear') n.fleets[s.turn] = [];
-      else if (ui.cpu) { n.fleets[1] = fleet(); n.placing = false; }
+      else if (ui.cpu) { n.fleets[1 - s.turn] = fleet(); n.placing = false; n.turn = 0; }
       else if (s.turn === 0) n.turn = 1;
       else { n.turn = 0; n.placing = false; }
       return n;
@@ -105,9 +105,9 @@
         for (let i = 0; i < 100; i++) body += `<g data-c="${i}">` + rect(20 + i % 10 * 96, 70 + (i / 10 | 0) * 96, 96, 96, 'transparent') + '</g>';
         return { box: '-20 0 1040 1060', body };
       }
-      const me = ui.cpu ? 0 : s.turn, live = !this.over(s) && !(ui.cpu && s.turn === 1);
+      const me = ui.cpu ? ui.me : ui.as ?? s.turn;
       return { box: '-20 0 1040 1640', body:
-        text(500, 26, 'Área enemiga: toca para lanzar una bomba', 34, 'var(--text)') + grid(s, 1-me, 70, 1000, false, live) +
+        text(500, 26, 'Área enemiga: toca para lanzar una bomba', 34, 'var(--text)') + grid(s, 1-me, 70, 1000, false, true) +
         text(500, 1112, 'Tus naves', 34, 'var(--text)') + grid(s, me, 1150, 470, true, false) };
     },
     click: (s, id, ui) => s.placing ? place(s, +id, ui.vertical) : fire(s, +id),
@@ -154,6 +154,15 @@
       if (!top) return this.ai(s, 2);
       return fire(s, pick([...heat.keys()].filter(i => heat[i] === top)));
     },
+    describe(before, after) {
+      if (before.placing || after.shots[before.turn].length <= before.shots[before.turn].length) return null;
+      const i = after.last;
+      return { text: 'ABCDEFGHIJ'[i % 10] + ((i / 10 | 0) + 1), from: i, to: i };
+    },
+    // solo se ven las casillas del área enemiga de quien mira
+    cell: (id, mover, s, view) => mover === view ? id : null,
+    adv: s => s.shots[0].filter(i => hit(s, 1, i)).length - s.shots[1].filter(i => hit(s, 0, i)).length, scale: 4,
+    winner: s => s.placing ? null : lost(s, 1) ? 0 : lost(s, 0) ? 1 : null,
     // Calidad según la probabilidad de acertar en la casilla elegida
     rate(before, after) {
       if (before.placing) return null;
@@ -169,7 +178,7 @@
         for (const c of cells) if (!done.has(c)) heat[c] += weight;
       }
       const top = Math.max(...heat) || 1;
-      return { loss: (1 - heat[after.last] / top) * 30, best: heat[after.last] === top };
+      return { loss: (1 - heat[after.last] / top) * 30, best: heat[after.last] === top, top: { s: { ...before, last: heat.indexOf(top), shots: before.shots.map((x, i) => i === p ? [...x, heat.indexOf(top)] : x) } } };
     },
     ai(s, level = 1) {
       const p = s.turn, done = new Set(s.shots[p]);

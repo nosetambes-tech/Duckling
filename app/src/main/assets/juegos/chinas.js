@@ -61,6 +61,18 @@
       ui.sel = s.b[i] === s.turn ? i : -1;
     },
     max(s) { return this.ai(s, 3); },
+    describe(before, after) {
+      if (after.n === before.n) return null;
+      const [from, to] = after.last, name = i => 'abcdefghijklmnopq'[CELLS[i].z + 8] + (CELLS.slice(0, i + 1).filter(c => c.z === CELLS[i].z).length);
+      return { text: name(from) + '-' + name(to), from, to };
+    },
+    adv(s) {
+      const far = p => { const tip = p ? { x: -4, y: -4, z: 8 } : { x: 4, y: 4, z: -8 };
+        return s.b.reduce((sum, v, i) => { if (v !== p) return sum; const d = dist(CELLS[i], tip); return sum + d * 10 + d * d; }, 0); };
+      return (far(1) - far(0)) / 100;
+    },
+    scale: 2,
+    winner: s => full(s.b, 0) ? 0 : full(s.b, 1) ? 1 : null,
     // Calidad según cuánto acerca las fichas a la meta
     rate(before, after) {
       const p = before.turn, key = after.b.join();
@@ -69,7 +81,7 @@
       const now = far(before.b);
       const scored = before.b.flatMap((v, from) => v === p ? targets(before.b, from).map(to => {
         const b = apply(before, from, to).b;
-        return { key: b.join(), v: (now - far(b)) * .45 };
+        return { s: apply(before, from, to), key: b.join(), v: (now - far(b)) * .45 };
       }) : []);
       return fromScores(scored, key);
     },
