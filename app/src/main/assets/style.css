@@ -233,3 +233,22 @@ body.retro #levels-list button,body.retro #t-buttons button{border:3px solid #e6
 .bubble #t-mood.triste{width:56px}
 .bubble.with-mood{padding-right:58px}
 @keyframes pop{from{transform:scale(.2) translateY(30px)}to{transform:none}}
+
+/* Entrenamiento: tablero grande y textos más pequeños */
+#drill{padding-left:0;padding-right:0;gap:6px}
+#drill>*{max-width:520px}
+#drill>header{padding-left:14px;padding-right:14px}
+#drill>#t-boardwrap{width:100%;max-width:min(100%,520px);flex:none}
+#t-boardwrap>#t-board{inset:2.6%;width:94.8%;height:94.8%}
+#t-board .sq svg{inset:0;width:100%;height:100%}
+#drill .coach{padding:0 10px;gap:10px}
+#drill .coach .duck{width:70px}
+#drill .bubble{min-height:66px;padding:5px 8px;border-radius:14px}
+#drill .bubble #t-goal{font-size:12.5px;line-height:1.3}
+#drill .bubble #t-msg{font-size:13px;margin-top:2px}
+#drill .bubble #t-tip{font-size:11px;margin-top:2px}
+#drill .bubble #t-msg .badge{width:16px;height:16px}
+#drill .bubble #t-mood{width:52px;bottom:-9px;right:-6px}
+#drill .bubble #t-mood.triste{width:44px}
+#drill .bubble.with-mood{padding-right:46px}
+#drill #t-dots span{width:26px;height:26px;line-height:26px;font-size:12px}

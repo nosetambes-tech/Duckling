@@ -174,6 +174,6 @@
     const first = list().findIndex((_, i) => !progress[level().id]?.[i]);
     load(Math.max(0, first));
   };
-  drawWood('t-wood');
+  drawWood('t-wood', 26);
   window.openTraining = () => { renderLevels(); open('train'); };
 })();

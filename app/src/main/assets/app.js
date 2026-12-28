@@ -152,10 +152,10 @@ function renderArrows() {
 
 // ---------- Pantalla ----------
 // Tablero dibujado, con la misma madera, borde y trazo que el de damas chinas
-function drawWood(id = 'wood-board') {
-  const a = 45, s = (1000 - 2 * a) / 8;
-  let out = rect(6, 6, 988, 988, 'url(#wood)', 'rx="60" stroke="var(--ink)" stroke-width="9"') +
-    rect(24, 24, 952, 952, 'url(#goban)', 'rx="44" stroke="var(--ink)" stroke-width="7"');
+function drawWood(id = 'wood-board', a = 45) {
+  const b = a * .55, s = (1000 - 2 * a) / 8;
+  let out = rect(5, 5, 990, 990, 'url(#wood)', `rx="${a + 15}" stroke="var(--ink)" stroke-width="8"`) +
+    rect(b, b, 1000 - 2 * b, 1000 - 2 * b, 'url(#goban)', `rx="${a}" stroke="var(--ink)" stroke-width="6"`);
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
     const x = a + c * s, y = a + r * s, dark = (r + c) % 2;
     out += rect(x, y, s, s, dark ? 'var(--dark)' : 'var(--light)', 'stroke="var(--ink)" stroke-width="3"');
