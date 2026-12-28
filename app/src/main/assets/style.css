@@ -216,10 +216,7 @@ body.retro #levels-list button,body.retro #t-buttons button{border:3px solid #e6
 #drill>header>span,#train>header>span{width:44px;flex:none}
 #drill>header>.back,#train>header>.back{width:44px;flex:none}
 .coach{display:flex;align-items:center;justify-content:center;gap:12px;padding:0 4px}
-#t-duck,#l-duck{width:88px;flex:none}
 .coach svg.badge{width:20px}
-#t-duck>svg,#l-duck>svg{display:block;width:100%;filter:url(#sketch)}
-body.retro #t-duck>svg,body.retro #l-duck>svg{filter:none}
 .bubble{position:relative;flex:1;min-width:0;background:#fff8e6;color:#24160f;border:3px solid var(--ink);border-radius:18px;padding:8px 10px;text-align:center;box-shadow:3px 5px 0 var(--ink)}
 .bubble::before{content:'';position:absolute;left:-10px;top:50%;width:14px;height:14px;margin-top:-7px;background:#fff8e6;border-left:3px solid var(--ink);border-bottom:3px solid var(--ink);transform:rotate(45deg)}
 .bubble p{margin:0;text-align:center}
@@ -229,3 +226,10 @@ body.retro #t-duck>svg,body.retro #l-duck>svg{filter:none}
 #t-count{margin:0}
 #t-buttons{flex-wrap:nowrap;gap:6px}
 #t-buttons button{padding:9px 8px;font-size:13px;white-space:nowrap}
+.coach .duck{width:88px;flex:none;align-self:center}
+.bubble{min-height:96px;display:flex;flex-direction:column;justify-content:center}
+.bubble #t-mood{display:none;position:absolute;right:-8px;bottom:-13px;width:66px;z-index:3}
+.bubble #t-mood.feliz,.bubble #t-mood.triste{display:block;animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
+.bubble #t-mood.triste{width:56px}
+.bubble.with-mood{padding-right:58px}
+@keyframes pop{from{transform:scale(.2) translateY(30px)}to{transform:none}}
