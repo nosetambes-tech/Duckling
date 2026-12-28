@@ -18,7 +18,7 @@
   const level = () => LEVELS[lv];
   const list = () => EJERCICIOS[level().id];
   const solved = id => Object.keys(progress[id] || {}).length;
-  const need = i => Math.ceil(EJERCICIOS[LEVELS[i].id].length * .6);
+  const need = () => 10; // ejercicios del nivel anterior para abrir el siguiente
   const unlocked = i => i === 0 || solved(LEVELS[i - 1].id) >= need(i - 1) || solved(LEVELS[i].id) > 0;
 
   function renderLevels() {
@@ -46,6 +46,9 @@
     $('t-tip').textContent = l.tip;
     $('t-count').textContent = l.limit ? `Jugadas: ${moves}/${l.limit}` : '';
     $('t-dots').innerHTML = list().map((_, i) => `<span data-n="${i}" class="${i === num ? 'on ' : ''}${progress[l.id]?.[i] === 2 ? 'ok' : progress[l.id]?.[i] ? 'help' : ''}">${i + 1}</span>`).join('');
+    const strip = $('t-dots'), current = strip.querySelector('.on');
+    strip.scrollLeft = current.offsetLeft - (strip.clientWidth - current.offsetWidth) / 2;
+    $('t-number').textContent = `Ejercicio ${num + 1} de ${list().length}`;
     const targets = picked < 0 ? [] : legal(s).filter(m => m.from === picked).map(m => m.to);
     board.innerHTML = '';
     for (let k = 0; k < 64; k++) {
