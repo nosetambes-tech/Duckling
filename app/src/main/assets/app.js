@@ -151,6 +151,20 @@ function renderArrows() {
 }
 
 // ---------- Pantalla ----------
+// Tablero dibujado, con la misma madera, borde y trazo que el de damas chinas
+function drawWood() {
+  const a = 45, s = (1000 - 2 * a) / 8;
+  let out = rect(6, 6, 988, 988, 'url(#wood)', 'rx="60" stroke="var(--ink)" stroke-width="9"') +
+    rect(24, 24, 952, 952, 'url(#goban)', 'rx="44" stroke="var(--ink)" stroke-width="7"');
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+    const x = a + c * s, y = a + r * s, dark = (r + c) % 2;
+    out += rect(x, y, s, s, dark ? 'var(--dark)' : 'var(--light)', 'stroke="var(--ink)" stroke-width="3"');
+    if (dark) out += `<polygon points="${x + s},${y} ${x + s},${y + s} ${x},${y + s}" fill="#0000001c"/>`;
+  }
+  $('wood-board').innerHTML = out + rect(a, a, 8 * s, 8 * s, 'none', 'stroke="var(--ink)" stroke-width="8"');
+}
+drawWood();
+
 function renderBoard() {
   const s = state(), board = $('board'), last = game.moves[ply() - 1];
   const targets = sel < 0 ? [] : legal(s).filter(m => m.from === sel).map(m => m.to);
