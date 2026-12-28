@@ -10,17 +10,18 @@ const SHAPES = {
   q: '<circle cx="20" cy="27" r="5"/><circle cx="40" cy="18" r="5"/><circle cx="60" cy="18" r="5"/><circle cx="80" cy="27" r="5"/><path d="M22 34l15 17 4-26 9 25 9-25 4 26 15-17-10 44H32z"/>',
   k: '<path d="M46 8h8v8h8v8h-8v10h-8V24h-8v-8h8z"/><path d="M50 38c8-12 33-8 28 11-2 9-10 13-11 29H33c-1-16-9-20-11-29-5-19 20-23 28-11z"/>'
 };
+// Brillo de cada figura, como el de las fichas de damas
+const SHINE = { p: 'M42 31q0-8 8-10', r: 'M35 23v7M39 49l-1 18', n: 'M39 34q3-9 11-14', b: 'M42 31q-8 9-4 19', q: 'M36 55l1 16', k: 'M29 43q0-10 11-10' };
+// Figuras dibujadas igual que las fichas: dos tonos, trazo grueso tembloroso, sombra y brillo
 function piece(p) {
-  const white = p === p.toUpperCase();
-  if (settings.pieces !== 'clasicas') {
-    // ficha redonda como las de damas, con la figura en el centro (colores invertidos para que se lea)
-    const color = white ? 'var(--pb)' : 'var(--pw)', back = white ? 'var(--pw)' : 'var(--pb)';
-    const figure = SHAPES[p.toLowerCase()].replace(/class="eye"/g, `style="fill:${back}"`).replace(/class="cut"/g, `style="stroke:${back};fill:none"`);
-    return `<svg viewBox="0 0 100 100">${disc(50, 47, 45, white ? 'white' : 'black')}<g transform="translate(50 47) scale(.68) translate(-50 -49)" style="fill:${color};stroke:var(--ink)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">${figure}<rect x="24" y="78" width="52" height="11" rx="4"/></g></svg>`;
-  }
-  const fill = white ? 'var(--pw)' : 'var(--pb)', ink = white ? 'var(--pwi)' : 'var(--pbi)';
-  const art = SHAPES[p.toLowerCase()].replace(/class="eye"/g, `style="fill:${ink}"`).replace(/class="cut"/g, `style="stroke:${ink};fill:none"`);
-  return `<svg viewBox="0 0 100 100" style="fill:${fill};stroke:${ink}" stroke-width="4.8" stroke-linejoin="round" stroke-linecap="round">${art}<rect x="24" y="78" width="52" height="11" rx="4"/></svg>`;
+  const kind = p.toLowerCase(), color = p === kind ? 'black' : 'white';
+  const art = (eye, cut) => SHAPES[kind].replace(/class="eye"/g, `style="${eye}"`).replace(/class="cut"/g, `style="${cut}"`) +
+    '<rect x="23" y="77" width="54" height="12" rx="5"/>';
+  const detail = color === 'white' ? 'var(--ink)' : '#fff9';
+  return `<svg viewBox="0 0 100 100" stroke-linejoin="round" stroke-linecap="round"><g class="ink">` +
+    `<g transform="translate(0 4.5)" style="fill:var(--ink);stroke:var(--ink)" stroke-width="4.5">${art('', '')}</g>` +
+    `<g style="fill:url(#${color});stroke:var(--ink)" stroke-width="4.2">${art(`fill:${detail};stroke:none`, `stroke:${detail};fill:none`)}</g>` +
+    `<path d="${SHINE[kind]}" fill="none" stroke="#fff" stroke-width="4" opacity=".8"/></g></svg>`;
 }
 
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
@@ -42,7 +43,7 @@ function markColor() {
 }
 const tcName = tc => { const [m, i] = tc.split('+').map(Number); return !m ? 'Sin reloj' : i ? m + ' + ' + i : m + ' min'; };
 
-let settings = { level: 3200, think: '1500', theme: 'original', color: 'duck', icon: 'clasico', side: 'w', mode: 'cpu', pieces: 'fichas', tc: '10+0',
+let settings = { level: 3200, think: '1500', theme: 'original', color: 'duck', icon: 'clasico', side: 'w', mode: 'cpu', tc: '10+0',
   evalbar: true, comments: true, computer: false, hints: true, suggest: false, threats: false, ...read('settings', {}) };
 let game, evals, running = null, sel = -1, view = null, hint = null, flipped = false;
 let drawing = false, dragFrom = -1, tickAt = Date.now();
@@ -481,18 +482,18 @@ for (const [name, list] of Object.entries(CONTROLS)) {
 }
 
 $('open-settings').onclick = () => {
-  for (const k of ['level', 'think', 'theme', 'icon', 'pieces']) $(k).value = settings[k];
+  for (const k of ['level', 'think', 'theme', 'icon']) $(k).value = settings[k];
   for (const k in SWITCHES) $('s-' + k).checked = settings[k];
   picked = settings.color; markColor();
   // en los otros juegos se ocultan los ajustes que solo son del ajedrez
-  const chessOnly = [document.querySelector('.slider'), $('level'), $('think').parentNode, $('pieces').parentNode, ...['computer', 'suggest', 'threats'].map(k => $('s-' + k).parentNode)];
+  const chessOnly = [document.querySelector('.slider'), $('level'), $('think').parentNode, ...['computer', 'suggest', 'threats'].map(k => $('s-' + k).parentNode)];
   chessOnly.forEach(el => el.style.display = other() ? 'none' : '');
   showLevel(); open('settings');
 };
 $('level').oninput = showLevel;
 $('apply').onclick = () => {
   settings.level = +$('level').value;
-  for (const k of ['think', 'theme', 'icon', 'pieces']) settings[k] = $(k).value;
+  for (const k of ['think', 'theme', 'icon']) settings[k] = $(k).value;
   for (const k in SWITCHES) settings[k] = $('s-' + k).checked;
   settings.color = picked;
   remember(); applyLook(); hint = null; back(); render(); other()?.draw();

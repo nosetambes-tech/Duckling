@@ -172,3 +172,7 @@ h1{min-width:0}
 #play{overflow-x:hidden}
 #play>#g-bar{width:auto;margin:6px 12px}
 #play>footer{margin-top:auto}
+
+/* Piezas de ajedrez con el mismo trazo a mano de los demás juegos */
+.ink{filter:url(#sketch)}
+body.retro .ink{filter:none}
