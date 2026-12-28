@@ -48,6 +48,22 @@
   <div id="cover"><h2 id="cover-text"></h2><button class="wide green" id="cover-ok">Estoy listo</button></div>
 </div>
 
+<div class="screen" id="train">
+  <header class="top"><button class="ico back" aria-label="Menú de juegos">←</button><h1><img class="applogo" src="logo_clasico.png" alt="">Entrenamiento</h1><span></span></header>
+  <div id="levels-list"></div>
+</div>
+
+<div class="screen" id="drill">
+  <header class="top"><button class="ico back" aria-label="Niveles">←</button><h1 id="t-title"></h1><span></span></header>
+  <div id="t-dots"></div>
+  <p id="t-goal"></p>
+  <div id="t-boardwrap"><svg id="t-wood" viewBox="0 0 1000 1000"></svg><div id="t-board"></div></div>
+  <div id="t-msg"></div>
+  <div id="t-count"></div>
+  <div id="t-buttons"><button id="t-hint">✦ Pista</button><button id="t-solve">Ver solución</button><button id="t-reset">Repetir</button><button id="t-next">Siguiente ›</button></div>
+  <p id="t-tip"></p>
+</div>
+
 <div class="screen" id="new-screen">
   <header class="top"><button class="ico back">←</button><h2>Nueva partida</h2><span></span></header>
   <div class="seg" id="new-levels"><button data-l="0">Fácil</button><button data-l="1">Medio</button><button data-l="2">Difícil</button><button data-l="3">Máximo</button></div>
@@ -114,6 +130,8 @@
 <script src="juegos/quoridor.js"></script>
 <script src="juegos/go.js"></script>
 <script src="juegos/naval.js"></script>
+<script src="juegos/ejercicios.js"></script>
+<script src="juegos/entrenamiento.js"></script>
 <script src="juegos/menu.js"></script>
 </body>
 </html>

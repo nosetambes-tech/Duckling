@@ -5,6 +5,7 @@
   // Íconos dibujados: [clave, nombre, color 1, color 2, dibujo]
   const TILES = [
     ['ajedrez', 'Ajedrez', '#8fbf55', '#4c7a2a', '<path d="M28 78c0-16 18-22 19-33l-17 10-10-10 18-24 3-11 9 9c19 3 28 22 24 59z" fill="url(#white)" stroke="#333" stroke-width="3" stroke-linejoin="round"/><circle cx="46" cy="32" r="3" fill="#222"/>' + rect(20, 78, 62, 12, 'url(#white)', 'rx="5" stroke="#333" stroke-width="3"')],
+    ['entrenar', 'Entrenamiento', '#7a6bc4', '#3f3478', '<path d="M8 34L50 16l42 18-42 18z" fill="url(#black)" stroke="#222" stroke-width="3" stroke-linejoin="round"/><path d="M26 45v20q24 17 48 0V45L50 56z" fill="url(#white)" stroke="#333" stroke-width="3" stroke-linejoin="round"/><path d="M86 37v28" stroke="url(#gold)" stroke-width="5" stroke-linecap="round"/>' + circle(86, 70, 7, 'url(#gold)')],
     ['chinas', 'Damas chinas', '#e0685c', '#8e2a23', [[50,18,'gold'],[37,40,'blue'],[63,40,'blue'],[24,62,'red'],[50,62,'white'],[76,62,'red'],[37,83,'white'],[63,83,'white']].map(([x,y,c]) => disc(x, y, 12, c)).join('')],
     ['backgammon', 'Backgammon', '#2f8f6c', '#10493a', '<path d="M8 92L22 20l14 72zM36 92L50 34l14 58z" fill="var(--point1)"/><path d="M64 92l14-72 14 72z" fill="var(--point2)"/>' + rect(34, 24, 40, 40, 'url(#white)', 'rx="9" transform="rotate(14 54 44)"') + [[46,35],[54,44],[62,53]].map(([x,y]) => circle(x, y, 4, '#222')).join('')],
     ['damas', 'Damas internacionales', '#b58352', '#66401f', board('var(--dark)', 'var(--light)') + disc(36, 62, 22, 'black') + disc(64, 36, 22, 'white') + text(64, 37, '♛', 26, 'url(#gold)')],
@@ -413,6 +414,7 @@
   $('cover-ok').onclick = () => { $('cover').classList.remove('on'); draw(); };
 
   function openGame(key) {
+    if (key === 'entrenar') return openTraining();
     if (key === 'ajedrez') { home.classList.remove('on'); render(); return; }
     id = key; reset();
     open('play');
