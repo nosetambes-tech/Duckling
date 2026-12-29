@@ -298,3 +298,17 @@ body.retro #m-levels button{border-color:#e6efa6;border-radius:6px}
 .m-line{position:relative;height:30px;background:#fff8e6;border:4px solid #2b2118;border-radius:15px}
 #m-spot{position:absolute;top:-4px;bottom:-4px;background:#35a852}
 #m-mark{position:absolute;top:-34px;bottom:-34px;width:8px;margin-left:-4px;border-radius:4px;background:#e5484d;box-shadow:0 0 0 2px #2b2118}
+
+/* Buscaminas */
+#logica button:only-child{grid-column:1/-1}
+.m-mines{display:grid;grid-template-columns:repeat(var(--cols),1fr);gap:2px;width:100%;max-width:420px}
+.m-mines button{aspect-ratio:1;min-width:0;padding:0;display:flex;align-items:center;justify-content:center;border-radius:5px;border:2px solid #2b2118;background:#e8b04a;box-shadow:inset 0 -3px 0 #0004;font-weight:800;font-size:clamp(13px,4.4vw,22px);color:#2b2118;-webkit-touch-callout:none}
+.m-mines button.open{background:#fff8e6;box-shadow:none}
+.m-mines button.boom{background:#e5484d}
+.m-mines button.wrong{background:#8a8f99}
+.m-mines svg{width:80%;height:80%;pointer-events:none}
+.m-mines [data-n="1"]{color:#1f5fc4}.m-mines [data-n="2"]{color:#207a36}.m-mines [data-n="3"]{color:#c4242a}.m-mines [data-n="4"]{color:#6a2fa8}.m-mines [data-n="5"]{color:#a0520f}
+.m-mode{display:flex;align-items:center;gap:8px;padding:10px 20px;font-weight:700;background:#fff8e6;color:#2b2118;border:3px solid #2b2118;border-radius:14px}
+.m-mode.on{background:#f7c031}
+.m-mode svg{width:24px;height:24px}
+body.retro .m-mines button,body.retro .m-mode{border-color:#e6efa6;border-radius:3px}

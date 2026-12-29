@@ -375,6 +375,98 @@
     };
   }
 
+  // ---------- Buscaminas ----------
+  const flagArt = '<svg viewBox="0 0 24 24"><path d="M7 3v18M3 21h9" stroke="#2b2118" stroke-width="2.5" stroke-linecap="round"/><path d="M8 3l12 4.5L8 12z" fill="#e5484d" stroke="#2b2118" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+  const mineArt = '<svg viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M5 5l14 14M19 5L5 19" stroke="#2b2118" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="6.5" fill="#2b2118"/><circle cx="10" cy="10" r="2" fill="#fff"/></svg>';
+  function mines() {
+    const [cols, rows, total] = by([8, 8, 8], [9, 12, 18], [10, 13, 28], [12, 16, 42]);
+    const size = cols * rows, mine = new Array(size).fill(false), shown = new Set(), flags = new Set();
+    let began = 0, flagging = false, over = false, held = false, timer = 0;
+    area().innerHTML = `<div class="m-mines" style="--cols:${cols}">${Array.from({ length: size }, (_, i) => `<button data-i="${i}"></button>`).join('')}</div><button class="m-mode"></button>`;
+    const list = [...area().querySelectorAll('.m-mines button')], mode = area().querySelector('.m-mode');
+    const around = i => {
+      const x = i % cols, y = i / cols | 0, result = [];
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++)
+        if ((dx || dy) && x + dx >= 0 && x + dx < cols && y + dy >= 0 && y + dy < rows) result.push(i + dy * cols + dx);
+      return result;
+    };
+    const near = i => around(i).filter(k => mine[k]).length;
+    const show = () => info(`Minas: ${total - flags.size} · Tiempo: ${began ? Math.floor((performance.now() - began) / 1000) : 0} s`);
+    const paintMode = () => { mode.innerHTML = flagging ? flagArt + 'Poniendo banderas' : mineArt + 'Destapando'; mode.classList.toggle('on', flagging); };
+    // Las minas se reparten tras el primer toque, lejos de él
+    function plant(first) {
+      const safe = new Set([first, ...around(first)]);
+      shuffle([...list.keys()].filter(i => !safe.has(i))).slice(0, total).forEach(i => mine[i] = true);
+      began = performance.now();
+      (function tick() { if (over) return; show(); after(500, tick); })();
+    }
+    function flag(i) {
+      if (over || shown.has(i)) return;
+      flags.has(i) ? flags.delete(i) : flags.add(i);
+      list[i].innerHTML = flags.has(i) ? flagArt : '';
+      show();
+    }
+    function lose(hit) {
+      over = true; token++;
+      list.forEach((b, i) => {
+        if (mine[i] && !flags.has(i)) b.innerHTML = mineArt;
+        if (!mine[i] && flags.has(i)) b.classList.add('wrong');
+      });
+      list[hit].classList.add('boom');
+      say('¡Bum! Pisaste una mina.', 'triste');
+      info(recordText());
+      $('m-start').textContent = 'Jugar otra vez';
+      $('m-start').style.display = '';
+    }
+    function open_(start) {
+      const queue = [start];
+      while (queue.length) {
+        const i = queue.pop();
+        if (shown.has(i) || flags.has(i)) continue;
+        if (mine[i]) return lose(i);
+        shown.add(i);
+        const n = near(i);
+        list[i].classList.add('open');
+        if (n) { list[i].textContent = n; list[i].dataset.n = n; } else queue.push(...around(i));
+      }
+      if (shown.size < size - total) return;
+      over = true;
+      list.forEach((b, i) => { if (mine[i]) b.innerHTML = flagArt; });
+      const time = Math.round(performance.now() - began);
+      end(time, `¡Ganaste en ${secs(time)}!`);
+    }
+    function press(i) {
+      if (over) return;
+      if (shown.has(i)) {
+        // Tocar un número con todas sus banderas destapa las vecinas
+        const n = around(i);
+        if (n.filter(k => flags.has(k)).length === near(i)) for (const k of n) if (!over) open_(k);
+        return;
+      }
+      if (flagging) return flag(i);
+      if (flags.has(i)) return;
+      if (!began) plant(i);
+      open_(i);
+    }
+    const cancel = () => clearTimeout(timer);
+    area().onpointerdown = e => {
+      const b = e.target.closest('.m-mines button');
+      held = false; cancel();
+      if (b) timer = setTimeout(() => { if (b.isConnected) { held = true; flag(+b.dataset.i); navigator.vibrate?.(30); } }, 380);
+    };
+    area().onpointerup = area().onpointercancel = area().onpointerleave = cancel;
+    area().oncontextmenu = e => e.preventDefault();
+    area().onclick = e => {
+      cancel();
+      if (e.target.closest('.m-mode')) { flagging = !flagging; return paintMode(); }
+      const b = e.target.closest('.m-mines button');
+      if (b && !held) press(+b.dataset.i);
+      held = false;
+    };
+    say('Destapa todo sin pisar minas. Deja oprimido para poner una bandera.');
+    paintMode(); show();
+  }
+
   const card = (x, y, fill) => rect(x, y, 36, 46, fill, 'rx="7" stroke="var(--ink)" stroke-width="3"');
   const MINIS = [
     { id: 'parejas', group: 'memoria', name: 'Parejas', a: '#d9668f', b: '#8a2f55', run: pairs, low: true, show: v => v + ' intentos',
@@ -387,6 +479,9 @@
     { id: 'casillas', group: 'memoria', name: 'Casillas', a: '#3aa39a', b: '#16605a', run: squares, show: v => 'nivel ' + v,
       help: 'Recuerda qué casillas se encendieron.',
       art: Array.from({ length: 9 }, (_, i) => rect(14 + i % 3 * 26, 14 + (i / 3 | 0) * 26, 22, 22, [0, 4, 5].includes(i) ? 'url(#gold)' : 'url(#white)', 'rx="5" stroke="var(--ink)" stroke-width="3"')).join('') },
+    { id: 'minas', group: 'logica', name: 'Buscaminas', a: '#7a8a3a', b: '#3d4a14', run: mines, low: true, show: secs,
+      help: 'Destapa todas las casillas sin pisar una mina. Los números dicen cuántas minas hay alrededor.',
+      art: circle(46, 56, 28, '#2b2118') + '<path d="M46 20v72M10 56h72M21 31l50 50M71 31L21 81" stroke="#2b2118" stroke-width="7" stroke-linecap="round"/>' + circle(36, 46, 8, '#fff') + '<path d="M68 8v34" stroke="var(--ink)" stroke-width="5"/><path d="M70 8l24 9-24 10z" fill="#e5484d" stroke="var(--ink)" stroke-width="3"/>' },
     { id: 'reaccion', group: 'reflejos', name: 'Reacción', a: '#62a83c', b: '#2f6318', run: reaction, low: true, show: v => v + ' ms',
       help: 'Espera el verde y toca lo más rápido que puedas.', art: '<path d="M56 6L22 56h22l-6 38 40-54H54z" fill="url(#gold)" stroke="var(--ink)" stroke-width="4" stroke-linejoin="round"/>' },
     { id: 'reloj', group: 'reflejos', name: 'El reloj', a: '#5b6fc4', b: '#27346e', run: dial, show: v => v + ' aciertos',
@@ -416,7 +511,7 @@
   function ready() {
     token++;
     [...$('m-levels').children].forEach((b, i) => b.classList.toggle('on', i === level));
-    area().onpointerdown = null;
+    area().onpointerdown = area().onpointerup = area().onpointercancel = area().onpointerleave = area().onclick = area().oncontextmenu = null;
     area().innerHTML = `<svg viewBox="0 0 100 100">${game.art}</svg>`;
     say(game.help);
     info(recordText());
@@ -433,7 +528,7 @@
     $('m-start').style.display = 'none';
     game.run();
   };
-  for (const group of ['memoria', 'reflejos']) {
+  for (const group of ['memoria', 'reflejos', 'logica']) {
     $(group).innerHTML = MINIS.filter(m => m.group === group).map(m => `<button data-m="${m.id}" style="--a:${m.a};--b:${m.b}"><svg viewBox="0 0 100 100">${m.art}</svg><span>${m.name}</span></button>`).join('');
     $(group).onclick = e => { const b = e.target.closest('[data-m]'); if (b) openMini(b.dataset.m); };
   }
