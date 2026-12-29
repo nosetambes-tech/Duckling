@@ -72,10 +72,10 @@ input[type=range]{accent-color:var(--accent);height:34px}
 #colors button{background:var(--card);border-radius:10px;padding:8px;font-size:12px;font-weight:600}
 #colors button.chosen{outline:3px solid #fff}
 #colors i{display:block;height:34px;border-radius:6px;margin-bottom:5px}
-#tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-#tiles button{display:flex;flex-direction:column;align-items:center;gap:6px;border-radius:18px;padding:12px 8px;font-weight:700;color:#fff;text-shadow:0 1px 3px #0008;background:linear-gradient(150deg,var(--a),var(--b));box-shadow:inset 0 1px 0 #fff4,0 5px 0 #0006}
-#tiles button:active{transform:translateY(3px);box-shadow:0 2px 0 #0006}
-#tiles svg{width:76px;height:76px;filter:drop-shadow(0 4px 4px #0006)}
+:is(#tiles,.minis){display:grid;grid-template-columns:1fr 1fr;gap:12px}
+:is(#tiles,.minis) button{display:flex;flex-direction:column;align-items:center;gap:6px;border-radius:18px;padding:12px 8px;font-weight:700;color:#fff;text-shadow:0 1px 3px #0008;background:linear-gradient(150deg,var(--a),var(--b));box-shadow:inset 0 1px 0 #fff4,0 5px 0 #0006}
+:is(#tiles,.minis) button:active{transform:translateY(3px);box-shadow:0 2px 0 #0006}
+:is(#tiles,.minis) svg{width:76px;height:76px;filter:drop-shadow(0 4px 4px #0006)}
 #tiles button:first-child{grid-column:span 2;flex-direction:row;justify-content:center;gap:18px;font-size:22px}
 .seg{display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border-radius:14px;padding:4px;gap:4px}
 .seg button{padding:11px;border-radius:11px;font-weight:700;color:var(--mute)}
@@ -111,28 +111,28 @@ body.retro .sq{background-image:radial-gradient(#122b0d33 25%,transparent 27%);b
 body.retro #summary>.dialog{border-color:#e6efa6;border-radius:6px}
 /* ---------- Estilo dibujado a mano (también da forma al retro) ---------- */
 body{font-family:casual,'Comic Sans MS','Comic Neue',cursive}
-.wide,.seg,.card-player,#tiles button,:is(#draw-tools,#g-tools) button,#g-buttons button,.game button,time,:is(#bar,#g-bar),select,.avatar{border:3px solid var(--ink);border-radius:255px 18px 225px 18px/18px 225px 18px 255px}
-.wide,.card-player,#tiles button,:is(#draw-tools,#g-tools) button,#g-buttons button,time{box-shadow:3px 5px 0 var(--ink)}
+.wide,.seg,.card-player,:is(#tiles,.minis) button,:is(#draw-tools,#g-tools) button,#g-buttons button,.game button,time,:is(#bar,#g-bar),select,.avatar{border:3px solid var(--ink);border-radius:255px 18px 225px 18px/18px 225px 18px 255px}
+.wide,.card-player,:is(#tiles,.minis) button,:is(#draw-tools,#g-tools) button,#g-buttons button,time{box-shadow:3px 5px 0 var(--ink)}
 .seg button{border-radius:225px 14px 255px 14px/14px 255px 14px 225px}
 .seg button.chosen,.green,#g-buttons button,.card-player em{background:var(--accent);color:var(--ink);text-shadow:none}
 .card-player.on{border-color:var(--ink);outline:4px solid var(--accent);outline-offset:2px}
-#tiles button{background:var(--a)}
+:is(#tiles,.minis) button{background:var(--a)}
 #tiles button:first-child{background:var(--a)}
-#tiles button:nth-child(odd){transform:rotate(-.6deg)}
-#tiles button:nth-child(even){transform:rotate(.6deg)}
-#tiles svg,.card-player svg{filter:url(#sketch)}
-#tiles span{text-shadow:2px 2px 0 var(--ink)}
+:is(#tiles,.minis) button:nth-child(odd){transform:rotate(-.6deg)}
+:is(#tiles,.minis) button:nth-child(even){transform:rotate(.6deg)}
+:is(#tiles,.minis) svg,.card-player svg{filter:url(#sketch)}
+:is(#tiles,.minis) span{text-shadow:2px 2px 0 var(--ink)}
 #g-board{filter:url(#sketch) drop-shadow(4px 8px 0 #0005)}
 .screen .top h2,h1{letter-spacing:.5px}
 .switch input,input[type=range]{border-color:var(--ink)}
 /* ---------- Retro en el menú y en los juegos ---------- */
 body.retro{font-family:monospace}
-body.retro .wide,body.retro .seg,body.retro .card-player,body.retro #tiles button,body.retro :is(#draw-tools,#g-tools) button,body.retro #g-buttons button,body.retro time,body.retro select{border:3px solid #e6efa6;border-radius:6px;box-shadow:0 4px 0 #000a}
+body.retro .wide,body.retro .seg,body.retro .card-player,body.retro :is(#tiles,.minis) button,body.retro :is(#draw-tools,#g-tools) button,body.retro #g-buttons button,body.retro time,body.retro select{border:3px solid #e6efa6;border-radius:6px;box-shadow:0 4px 0 #000a}
 body.retro .seg button{border-radius:4px;color:#e6efa6}
 body.retro .seg button.chosen,body.retro .green,body.retro #g-buttons button,body.retro .card-player em{background:#e6efa6;color:#122b0d}
 body.retro #tiles button,body.retro #tiles button:first-child{background:radial-gradient(#3f7029 22%,transparent 24%) 0 0/8px 8px,#2c5420;transform:none}
-body.retro #tiles span{text-shadow:2px 2px 0 #122b0d;color:#e6efa6}
-body.retro #tiles svg,body.retro .card-player svg,body.retro #g-board{filter:none}
+body.retro :is(#tiles,.minis) span{text-shadow:2px 2px 0 #122b0d;color:#e6efa6}
+body.retro :is(#tiles,.minis) svg,body.retro .card-player svg,body.retro #g-board{filter:none}
 body.retro #g-board{filter:drop-shadow(0 6px 0 #000a)}
 body.retro .card-player.on{border-color:#e6efa6;outline:3px solid #8fb552}
 body.retro #cover,body.retro .screen:not(#summary){background:radial-gradient(#2c5420 22%,transparent 24%) 0 0/8px 8px,#122b0d}
@@ -252,3 +252,37 @@ body.retro #levels-list button,body.retro #t-buttons button{border:3px solid #e6
 #drill .bubble #t-mood.triste{width:44px}
 #drill .bubble.with-mood{padding-right:46px}
 #drill #t-dots span{width:26px;height:26px;line-height:26px;font-size:12px}
+
+/* ---------- Memoria y reflejos ---------- */
+.minis{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.section{text-align:center;font-size:20px;margin:8px auto 0}
+#home{padding-bottom:20px}
+#mini>*{box-sizing:border-box}
+#mini>header h1{flex:1;justify-content:center;text-align:center}
+#mini>header>.back,#mini>header>span{width:44px;flex:none}
+#m-info{text-align:center;font-weight:700;color:var(--mute)}
+#mini .coach .duck{width:66px}
+#mini .bubble{min-height:62px}
+#mini .bubble p{font-size:14px}
+#mini .bubble #m-mood{display:none;position:absolute;right:-8px;bottom:-9px;width:50px;z-index:3}
+#mini .bubble #m-mood.feliz,#mini .bubble #m-mood.triste{display:block;animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
+#mini .bubble #m-mood.triste{width:42px}
+#mini .bubble.with-mood{padding-right:46px}
+#m-area{display:flex;flex-direction:column;align-items:center;gap:14px;touch-action:manipulation;user-select:none}
+#m-area>svg{width:55%;margin-top:20px}
+.m-grid{display:grid;grid-template-columns:repeat(var(--cols),1fr);gap:8px;width:min(100%,56vh,420px)}
+.m-grid button{aspect-ratio:1;display:flex;align-items:center;justify-content:center;padding:4px;min-width:0;min-height:0;overflow:hidden;font-size:24px;font-weight:800;background:var(--card);border:3px solid var(--ink);border-radius:14px;box-shadow:0 4px 0 var(--ink)}
+.m-grid button svg,.m-grid button img{width:88%;height:88%;object-fit:contain}
+.m-grid button.up,.m-grid button.good{background:#fff0cc;color:#24160f}
+.m-grid button.good{background:#9bd46a}
+.m-grid button.lit{background:#ffd766}
+.m-grid button.bad{background:#e5484d}
+.m-grid.pads button{background:var(--c);opacity:.45}
+.m-grid.pads button.lit{background:var(--c);opacity:1;transform:scale(1.04)}
+.m-grid.keys{width:min(80%,280px)}
+.m-grid.keys button,.m-grid.answers button{aspect-ratio:auto;padding:12px 4px;font-size:20px}
+.m-big{font-size:44px;font-weight:800;text-align:center;letter-spacing:2px;min-height:60px;word-break:break-all}
+#m-word{padding:14px 20px;background:#fff8e6;border:3px solid var(--ink);border-radius:16px;min-width:80%}
+.m-light{width:min(100%,56vh);aspect-ratio:1;border-radius:50%;border:5px solid var(--ink);background:#c0392b;color:#fff;font-size:34px;font-weight:800}
+.m-light.go{background:#2fbf4a}
+body.retro :is(.m-grid button,#m-word){border:3px solid #e6efa6;border-radius:6px}

@@ -27,6 +27,10 @@
   <header class="top"><span></span><h1><img id="home-logo" class="applogo" src="logo_clasico.png" alt="">Duckling Juegos</h1><button class="ico" id="home-settings" aria-label="Ajustes">⚙</button></header>
   <div class="seg" id="levels"><button data-l="0">Fácil</button><button data-l="1">Medio</button><button data-l="2">Difícil</button><button data-l="3">Máximo</button></div>
   <div id="tiles"></div>
+  <h2 class="section">Memoria</h2>
+  <div class="minis" id="memoria"></div>
+  <h2 class="section">Reflejos</h2>
+  <div class="minis" id="reflejos"></div>
 </div>
 
 <div class="screen" id="play">
@@ -62,6 +66,14 @@
   <div id="t-boardwrap"><svg id="t-wood" viewBox="0 0 1000 1000"></svg><div id="t-board"></div></div>
   <div id="t-count"></div>
   <div id="t-buttons"><button id="t-hint">✦ Pista</button><button id="t-solve">Ver solución</button><button id="t-reset">Repetir</button><button id="t-next">Siguiente ›</button></div>
+</div>
+
+<div class="screen" id="mini">
+  <header class="top"><button class="ico back" aria-label="Menú de juegos">←</button><h1 id="m-title"></h1><span></span></header>
+  <div id="m-info"></div>
+  <div class="coach"><img class="duck" src="patos/pato.png" alt="Profe Pato"><div class="bubble"><p id="m-say"></p><img id="m-mood" alt=""></div></div>
+  <div id="m-area"></div>
+  <button class="wide green" id="m-start">Empezar</button>
 </div>
 
 <div class="screen" id="new-screen">
@@ -132,6 +144,7 @@
 <script src="juegos/naval.js"></script>
 <script src="juegos/ejercicios.js"></script>
 <script src="juegos/entrenamiento.js"></script>
+<script src="juegos/minijuegos.js"></script>
 <script src="juegos/menu.js"></script>
 </body>
 </html>
