@@ -73,8 +73,7 @@
       board.appendChild(d);
     }
     $('t-next').disabled = false;
-    $('t-hint').disabled = $('t-solve').disabled = done;
-    $('t-hint').style.display = $('t-solve').style.display = l.limit ? 'none' : '';
+    $('t-hint').disabled = $('t-solve').disabled = done || !!l.limit;
   }
 
   function win() {

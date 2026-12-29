@@ -44,11 +44,13 @@
     const button = $('m-start');
     button.style.display = '';
     button.disabled = true;
+    $('m-tray').querySelector('.m-mode')?.setAttribute('disabled', '');
     setTimeout(() => button.disabled = false, 700);
   }
   // En los juegos de acertar el momento sirve el botón de abajo o cualquier parte de la pantalla
   function presses(hit) {
     $('mini').classList.add('press');
+    $('m-start').style.display = 'none'; // su sitio lo ocupa «¡Presiona!»
     $('mini').onpointerdown = e => { if (!e.target.closest('header, #m-levels, #m-start')) hit(); };
   }
   function stopPresses() {
@@ -401,8 +403,9 @@
     const size = cols * rows, mine = new Array(size).fill(false), shown = new Set(), flags = new Set();
     let began = 0, flagging = false, over = false, held = false, timer = 0;
     area().innerHTML = `<div class="m-mines" style="--cols:${cols};--rows:${rows}">${Array.from({ length: size }, (_, i) => `<button data-i="${i}"></button>`).join('')}</div>`;
-    $('m-tray').insertAdjacentHTML('afterbegin', '<button class="m-mode"></button>');
+    if (!$('m-tray').querySelector('.m-mode')) $('m-tray').insertAdjacentHTML('afterbegin', '<button class="m-mode"></button>');
     const list = [...area().querySelectorAll('.m-mines button')], mode = $('m-tray').querySelector('.m-mode');
+    mode.disabled = false;
     mode.onclick = () => { flagging = !flagging; paintMode(); };
     const around = i => {
       const x = i % cols, y = i / cols | 0, result = [];
@@ -428,7 +431,7 @@
     }
     function lose(hit) {
       over = true; token++;
-      mode.remove();
+      mode.disabled = true;
       list.forEach((b, i) => {
         if (mine[i] && !flags.has(i)) b.innerHTML = mineArt;
         if (!mine[i] && flags.has(i)) b.classList.add('wrong');
@@ -452,7 +455,7 @@
       }
       if (shown.size < size - total) return;
       over = true;
-      mode.remove();
+      mode.disabled = true;
       list.forEach((b, i) => { if (mine[i]) b.innerHTML = flagArt; });
       const time = Math.round(performance.now() - began);
       end(time, `¡Ganaste en ${secs(time)}!`);
@@ -541,6 +544,7 @@
     info(recordText());
     $('m-start').textContent = 'Empezar';
     $('m-start').style.display = '';
+    if (game.id === 'minas') $('m-tray').insertAdjacentHTML('afterbegin', `<button class="m-mode" disabled>${mineArt}Destapando</button>`);
   }
   $('m-levels').innerHTML = LEVELS.map((name, i) => `<button data-n="${i}">${name}</button>`).join('');
   $('m-levels').onclick = e => {
@@ -549,7 +553,7 @@
   };
   $('m-start').onclick = () => {
     token++;
-    $('m-start').style.display = 'none';
+    $('m-start').disabled = true;
     game.run();
   };
   for (const group of ['memoria', 'reflejos', 'logica']) {

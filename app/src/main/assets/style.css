@@ -352,3 +352,31 @@ body.retro footer{border-top-color:#e6efa6}
 #mini.press #m-action{display:block;padding:26px!important;font-size:24px}
 #mini.press,#mini.press *{touch-action:none}
 #m-start:disabled{opacity:.6}
+
+/* ---------- Filas de alto fijo: nada se mueve mientras juega el ordenador ---------- */
+:is(#strip,#g-strip){height:30px;min-height:30px;flex:none}
+:is(#comment,#g-comment){height:24px;min-height:24px;overflow:hidden;white-space:nowrap}
+#c-left,#g-left{overflow:hidden;text-overflow:ellipsis;min-width:0}
+#c-right,#g-right{flex:none}
+#line{height:16px}
+.player>div:not(.avatar){min-width:0;flex:1}
+#msg,#g-status{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#play>#g-info{height:32px;flex:none;overflow:hidden;line-height:16px}
+#play>#g-help{height:30px;flex:none;overflow:hidden;line-height:15px}
+#play>#g-buttons,#play>#g-nav{height:56px;flex:none}
+#g-buttons{flex-wrap:nowrap;align-items:center;gap:7px}
+#g-buttons:empty{display:flex}
+#g-buttons button{padding:8px 12px;font-size:14px;white-space:nowrap}
+#g-buttons button:disabled{opacity:.4}
+#drill .bubble{height:104px;overflow:hidden}
+#t-count{height:18px;overflow:hidden}
+#mini .bubble{height:76px;overflow:hidden}
+#m-info{height:22px;white-space:nowrap;overflow:hidden}
+#m-tray{height:74px;min-height:74px;flex:none}
+#m-tray>.wide,#mini.press #m-action{height:74px;padding:0!important}
+#mini:has(.m-mode) #m-tray{height:116px;min-height:116px}
+#mini:has(.m-mode) #m-tray>.wide{height:58px}
+.m-mode:disabled{opacity:.4}
+#play>#g-buttons{width:100%;min-width:0;overflow:hidden;padding:0 6px}
+#g-buttons button{min-width:0;flex:0 1 auto;overflow:hidden}
+#g-buttons button:first-child:nth-last-child(4),#g-buttons button:first-child:nth-last-child(4)~button{font-size:12px;padding:8px 6px}

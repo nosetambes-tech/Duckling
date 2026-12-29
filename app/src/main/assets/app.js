@@ -205,7 +205,7 @@ function renderInfo() {
   $('resign').disabled = !game.moves.length;
   $('resign-icon').textContent = ended ? '★' : '⚑';
   $('resign-text').textContent = ended ? 'Resumen' : 'Rendirse';
-  $('nav').style.display = ended ? '' : 'none';
+  $('nav').style.visibility = ended ? '' : 'hidden';
   $('current').textContent = n ? Math.ceil(n / 2) + (n % 2 ? '. ' : '… ') + game.moves[n - 1].san : 'Inicio';
   const strip = $('strip');
   strip.innerHTML = game.moves.map((m, i) => {

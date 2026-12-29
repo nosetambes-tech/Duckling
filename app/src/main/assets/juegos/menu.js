@@ -17,6 +17,7 @@
   const home = $('home');
   let level = read('dificultad', 1);
   let id = null, data, view = null, ui, timer = null, turnId = 0, session = 0;
+  let lastButtons = [];
   let judging = false, hinting = false, note = '', hint = null, drawing = false, dragFrom = null;
   const g = () => GAMES[id];
   const cpu = () => data.mode === 'cpu';
@@ -33,6 +34,7 @@
 
   function reset() {
     clearTimeout(timer); timer = null; turnId++; session++;
+    lastButtons = [];
     judging = hinting = drawing = false; view = null; note = ''; hint = dragFrom = null;
     $('cover').classList.remove('on');
     $('g-draw').classList.remove('on');
@@ -154,13 +156,18 @@
     strip.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
 
     $('g-nav').style.display = end ? '' : 'none';
+    $('g-buttons').style.display = end ? 'none' : '';
     $('g-current').textContent = n ? Math.ceil(n / 2) + (n % 2 ? '. ' : '… ') + data.log[n - 1].text : 'Inicio';
     $('g-resign').disabled = !data.log.length;
     $('g-resign-icon').textContent = end ? '★' : '⚑';
     $('g-resign-text').textContent = end ? 'Resumen' : 'Rendirse';
     $('g-hint').disabled = !settings.hints || !!end;
-    $('g-buttons').innerHTML = end || view !== null || cpuTurn() ? '' :
-      (game.buttons?.(data.state, ui) || []).map(([key, text]) => `<button data-b="${key}">${text}</button>`).join('');
+    // los botones no desaparecen cuando no se pueden usar: se apagan, para que nada se mueva
+    const list = game.buttons?.(data.state, ui) || [];
+    const usable = !end && view === null && !cpuTurn() && !judging && list.length > 0;
+    if (usable) lastButtons = list;
+    $('g-buttons').innerHTML = (usable || !lastButtons.length ? list : lastButtons)
+      .map(([key, text]) => `<button data-b="${key}"${usable ? '' : ' disabled'}>${text}</button>`).join('');
     drawClocks(rivalSide);
   }
 
