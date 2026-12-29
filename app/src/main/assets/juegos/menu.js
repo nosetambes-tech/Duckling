@@ -1,6 +1,6 @@
 // Menú de inicio y pantalla común de los juegos de tablero
 (() => {
-  const svg = body => `<svg viewBox="0 0 100 100">${body}</svg>`;
+  const svg = (name, body) => `<svg viewBox="0 0 100 100">${baked(name, body)}</svg>`;
   const board = (dark, light) => rect(8, 8, 84, 84, light, 'rx="10"') + [0, 1, 2, 3].flatMap(r => [0, 1, 2, 3].map(c => (r + c) % 2 ? rect(8 + c * 21, 8 + r * 21, 21, 21, dark) : '')).join('');
   // Íconos dibujados: [clave, nombre, color 1, color 2, dibujo]
   const TILES = [
@@ -88,6 +88,15 @@
     svgEl.setAttribute('viewBox', v.box);
     const turn = data.flipped ? `transform="rotate(180 ${box[0] + box[2] / 2} ${box[1] + box[3] / 2})"` : '';
     svgEl.innerHTML = `<g ${turn}>${v.body}</g>`;
+    // sombra del tablero y trazo a mano
+    const base = svgEl.querySelector('rect');
+    if (base && +base.getAttribute('width') > box[2] * .8) {
+      const shade = base.cloneNode();
+      shade.removeAttribute('data-c');
+      for (const [name, value] of [['fill', '#0005'], ['stroke', 'none'], ['transform', `translate(${box[2] / 90} ${box[2] / 45})`]]) shade.setAttribute(name, value);
+      base.before(shade);
+    }
+    sketchShapes(svgEl, box[2]);
     if (data.flipped) svgEl.querySelectorAll('text').forEach(t => t.setAttribute('transform', `rotate(180 ${t.getAttribute('x')} ${t.getAttribute('y')})`));
     // encima: ícono de calidad, mejor jugada, pista y flechas propias
     const viewer = cpu() ? data.me : ui.as ?? s.turn;
@@ -415,14 +424,14 @@
 
   function openGame(key) {
     if (key === 'entrenar') return openTraining();
-    if (key === 'ajedrez') { home.classList.remove('on'); render(); return; }
+    if (key === 'ajedrez') { home.classList.remove('on'); render(); pump(); return; }
     id = key; reset();
     open('play');
     const last = read('juego-' + id, null);
     if (last?.log && !(last.ended || g().over(last.state))) load(last); else start();
   }
 
-  $('tiles').innerHTML = TILES.map(([key, name, a, b, art]) => `<button data-g="${key}" style="--a:${a};--b:${b}">${svg(art)}<span>${name}</span></button>`).join('');
+  $('tiles').innerHTML = TILES.map(([key, name, a, b, art]) => `<button data-g="${key}" style="--a:${a};--b:${b}">${svg(key, art)}<span>${name}</span></button>`).join('');
   const markLevel = () => document.querySelectorAll('[data-l]').forEach(b => b.classList.toggle('chosen', +b.dataset.l === level));
   $('levels').onclick = $('new-levels').onclick = e => {
     if (!e.target.dataset.l) return;

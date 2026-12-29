@@ -18,10 +18,11 @@ function piece(p) {
   const art = (eye, cut) => SHAPES[kind].replace(/class="eye"/g, `style="${eye}"`).replace(/class="cut"/g, `style="${cut}"`) +
     '<rect x="23" y="77" width="54" height="12" rx="5"/>';
   const detail = color === 'white' ? 'var(--ink)' : '#fff9';
-  return `<svg viewBox="0 0 100 100" stroke-linejoin="round" stroke-linecap="round"><g class="ink">` +
+  const vector = `<g class="ink">` +
     `<g transform="translate(0 4.5)" style="fill:var(--ink);stroke:var(--ink)" stroke-width="4.5">${art('', '')}</g>` +
     `<g style="fill:url(#${color});stroke:var(--ink)" stroke-width="4.2">${art(`fill:${detail};stroke:none`, `stroke:${detail};fill:none`)}</g>` +
-    `<path d="${SHINE[kind]}" fill="none" stroke="#fff" stroke-width="4" opacity=".8"/></g></svg>`;
+    `<path d="${SHINE[kind]}" fill="none" stroke="#fff" stroke-width="4" opacity=".8"/></g>`;
+  return `<svg viewBox="0 0 100 100" stroke-linejoin="round" stroke-linecap="round">${baked(color[0] + kind, vector)}</svg>`;
 }
 
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
@@ -161,7 +162,9 @@ function drawWood(id = 'wood-board', a = 45) {
     out += rect(x, y, s, s, dark ? 'var(--dark)' : 'var(--light)', 'stroke="var(--ink)" stroke-width="3"');
     if (dark) out += `<polygon points="${x + s},${y} ${x + s},${y + s} ${x},${y + s}" fill="#0000001c"/>`;
   }
-  $(id).innerHTML = out + rect(a, a, 8 * s, 8 * s, 'none', 'stroke="var(--ink)" stroke-width="8"');
+  const shadow = rect(5, 5, 990, 990, '#0005', `rx="${a + 15}" transform="translate(11 22)"`);
+  $(id).innerHTML = shadow + out + rect(a, a, 8 * s, 8 * s, 'none', 'stroke="var(--ink)" stroke-width="8"');
+  sketchShapes($(id), 1000);
 }
 drawWood();
 
@@ -304,6 +307,7 @@ function search(type, n) {
 function pump() {
   if (!native || running) return;
   const n = game.moves.length, end = over();
+  if (!n && $('home').classList.contains('on')) return;
   if (end && n && !evals[n] && result(game.history)) {
     const mate = inCheck(live()) && !legal(live()).length;
     evals[n] = { cp: !mate ? 0 : live().turn === 'w' ? -10000 : 10000, text: mate ? 'Mate' : '0.00' };
@@ -458,6 +462,8 @@ function applyLook() {
   document.querySelectorAll('.applogo').forEach(i => i.src = 'logo_' + settings.icon + '.png');
   document.querySelectorAll('.avatar').forEach(a => a.style.backgroundImage = `url(logo_${settings.icon}.png)`);
   native?.setIcon(settings.icon);
+  // los tableros fijos cambian de trazo con el estilo
+  drawWood(); drawWood('t-wood', 26);
 }
 function showLevel() {
   const v = +$('level').value;

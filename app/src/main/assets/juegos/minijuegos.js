@@ -553,7 +553,7 @@
     game.run();
   };
   for (const group of ['memoria', 'reflejos', 'logica']) {
-    $(group).innerHTML = MINIS.filter(m => m.group === group).map(m => `<button data-m="${m.id}" style="--a:${m.a};--b:${m.b}"><svg viewBox="0 0 100 100">${m.art}</svg><span>${m.name}</span></button>`).join('');
+    $(group).innerHTML = MINIS.filter(m => m.group === group).map(m => `<button data-m="${m.id}" style="--a:${m.a};--b:${m.b}"><svg viewBox="0 0 100 100">${baked(m.id, m.art)}</svg><span>${m.name}</span></button>`).join('');
     $(group).onclick = e => { const b = e.target.closest('[data-m]'); if (b) openMini(b.dataset.m); };
   }
 })();
