@@ -292,3 +292,9 @@ body.retro :is(.m-grid button,#m-word){border:3px solid #e6efa6;border-radius:6p
 #m-levels button.on{background:#f7c031;box-shadow:2px 3px 0 var(--ink)}
 body.retro #m-levels button{border-color:#e6efa6;border-radius:6px}
 #m-area>svg.m-dial{width:min(100%,340px);margin-top:4px}
+
+/* Juego de la raya: ocupa todo el ancho y se puede tocar alrededor */
+.m-track{align-self:stretch;padding:90px 10px}
+.m-line{position:relative;height:30px;background:#fff8e6;border:4px solid #2b2118;border-radius:15px}
+#m-spot{position:absolute;top:-4px;bottom:-4px;background:#35a852}
+#m-mark{position:absolute;top:-34px;bottom:-34px;width:8px;margin-left:-4px;border-radius:4px;background:#e5484d;box-shadow:0 0 0 2px #2b2118}

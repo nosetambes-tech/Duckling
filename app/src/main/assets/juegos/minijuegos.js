@@ -288,13 +288,9 @@
     const size = by(60, 42, 28, 18), base = by(100, 150, 210, 280);
     let lives = by(5, 3, 3, 2), score = 0, angle = 0, speed = base, way = 1, target = 0, last = performance.now(), running = true;
     const at = (deg, r) => [150 + r * Math.sin(deg * Math.PI / 180), 150 - r * Math.cos(deg * Math.PI / 180)];
-    const marks = Array.from({ length: 12 }, (_, i) => {
-      const [x, y] = at(i * 30, 100);
-      return `<text x="${x}" y="${y + 7}" text-anchor="middle" font-size="20" font-weight="800" fill="#2b2118">${i || 12}</text>`;
-    }).join('');
     area().innerHTML = `<svg class="m-dial" viewBox="0 0 300 300">
       <circle cx="150" cy="150" r="144" fill="#fff8e6" stroke="#2b2118" stroke-width="8"/>
-      <path id="m-zone" fill="none" stroke="#35a852" stroke-width="22"/>${marks}
+      <path id="m-zone" fill="none" stroke="#35a852" stroke-width="22"/>
       <line id="m-hand" x1="150" y1="166" x2="150" y2="20" stroke="#e5484d" stroke-width="8" stroke-linecap="round"/>
       <circle cx="150" cy="150" r="13" fill="#f7c031" stroke="#2b2118" stroke-width="5"/></svg>`;
     const show = () => info(`Aciertos: ${score} · Vidas: ${'♥'.repeat(lives)}`);
@@ -335,6 +331,50 @@
     };
   }
 
+  // La marca va y viene por la raya; hay que tocar cuando pase por el punto verde
+  function line() {
+    const size = by(16, 10, 6, 3.5), base = by(50, 75, 110, 150);
+    let lives = by(5, 3, 3, 2), score = 0, pos = 0, speed = base, way = 1, target = 0, last = performance.now(), running = true;
+    area().innerHTML = '<div class="m-track"><div class="m-line"><div id="m-spot"></div><div id="m-mark"></div></div></div>';
+    const show = () => info(`Aciertos: ${score} · Vidas: ${'♥'.repeat(lives)}`);
+    function place() {
+      // El nuevo punto queda lejos de la marca, para dar tiempo
+      do target = 8 + Math.random() * 84; while (Math.abs(target - pos) < 30);
+      $('m-spot').style.left = target - size / 2 + '%';
+      $('m-spot').style.width = size + '%';
+    }
+    const mine = token;
+    function move(now) {
+      if (!alive(mine) || !running) return;
+      pos += way * speed * Math.min(now - last, 50) / 1000;
+      last = now;
+      if (pos >= 100) { pos = 200 - pos; way = -1; }
+      if (pos <= 0) { pos = -pos; way = 1; }
+      $('m-mark').style.left = pos + '%';
+      requestAnimationFrame(move);
+    }
+    say('Toca cuando la marca roja pase por el punto verde.');
+    show(); place();
+    requestAnimationFrame(move);
+    area().onpointerdown = () => {
+      const off = Math.abs(pos - target);
+      if (off <= size / 2 + .8) {
+        score++;
+        say(off <= size / 6 ? '¡Perfecto!' : '¡Bien!', 'feliz');
+        speed = Math.min(base * 1.8, base + score * base * .04);
+        place();
+      } else {
+        lives--;
+        say('¡Fallaste!', 'triste');
+        if (!lives) {
+          running = false; area().onpointerdown = null; show();
+          return end(score, `Acertaste ${score} veces.`);
+        }
+      }
+      show();
+    };
+  }
+
   const card = (x, y, fill) => rect(x, y, 36, 46, fill, 'rx="7" stroke="var(--ink)" stroke-width="3"');
   const MINIS = [
     { id: 'parejas', group: 'memoria', name: 'Parejas', a: '#d9668f', b: '#8a2f55', run: pairs, low: true, show: v => v + ' intentos',
@@ -352,6 +392,9 @@
     { id: 'reloj', group: 'reflejos', name: 'El reloj', a: '#5b6fc4', b: '#27346e', run: dial, show: v => v + ' aciertos',
       help: 'La manecilla da vueltas: toca cuando esté en la zona verde.',
       art: circle(50, 50, 43, '#fff8e6', 'stroke="var(--ink)" stroke-width="5"') + '<path d="M62 14A38 38 0 0 1 84 34" fill="none" stroke="#35a852" stroke-width="10"/><path d="M50 50V20M50 50L72 30" stroke="#e5484d" stroke-width="6" stroke-linecap="round"/>' + circle(50, 50, 6, 'url(#gold)', 'stroke="var(--ink)" stroke-width="3"') },
+    { id: 'raya', group: 'reflejos', name: 'La raya', a: '#2f9c8f', b: '#10524b', run: line, show: v => v + ' aciertos',
+      help: 'La marca va de lado a lado: toca cuando esté justo en el punto verde.',
+      art: rect(4, 42, 92, 16, '#fff8e6', 'rx="8" stroke="var(--ink)" stroke-width="4"') + rect(58, 40, 18, 20, '#35a852', 'stroke="var(--ink)" stroke-width="3"') + '<path d="M30 24V76" stroke="#e5484d" stroke-width="9" stroke-linecap="round"/>' },
     { id: 'atrapa', group: 'reflejos', name: 'Atrapa al pato', a: '#8a6bd1', b: '#48308a', run: whack, show: v => v + ' puntos',
       help: 'Tienes 30 segundos para atrapar patos. No toques al triste.', art: '<image href="patos/pato.png" x="12" y="4" width="76" height="94"/>' },
     { id: 'orden', group: 'reflejos', name: 'En orden', a: '#d5703c', b: '#8a3a12', run: inOrder, low: true, show: secs,
