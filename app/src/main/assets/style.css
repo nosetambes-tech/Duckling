@@ -312,3 +312,46 @@ body.retro #m-levels button{border-color:#e6efa6;border-radius:6px}
 .m-mode.on{background:#f7c031}
 .m-mode svg{width:24px;height:24px}
 body.retro .m-mines button,body.retro .m-mode{border-color:#e6efa6;border-radius:3px}
+
+/* ---------- Pantallas de juego fijas: nada se desliza ---------- */
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+.screen{overscroll-behavior:none}
+main,#play,#drill,#mini{height:100%;overflow:hidden}
+main{height:100vh;height:100dvh}
+main>*,#play>*,#drill>*,#mini>*{min-height:0}
+/* el tablero ocupa el espacio que sobra y se ajusta a él */
+.fit{flex:1 1 0;min-height:0;container-type:size;display:flex;align-items:center;justify-content:center}
+#play>.fit,#drill>.fit{flex:1 1 0;width:100%}
+.fit>#boardwrap,#drill .fit>#t-boardwrap{width:min(100cqw,100cqh);height:min(100cqw,100cqh);max-width:none;margin:0}
+.fit>#g-board{width:100%;height:100%;max-height:none}
+main>.player,#play>.player{padding-top:3px;padding-bottom:3px}
+.player:not(:has(time:not(:empty))):is(.mine){display:none}
+#play>#g-help{font-size:11px;line-height:1.3;padding:0 12px}
+#g-buttons:empty{display:none}
+#g-buttons button{padding:10px 18px}
+/* bandeja de abajo */
+main>#nav,#play>#g-nav{margin-top:0}
+main>footer,#play>footer{grid-template-columns:repeat(6,1fr);margin-top:0;padding:4px 2px 6px;background:var(--card);border-top:3px solid var(--ink)}
+footer button{font-size:11px;min-width:0}
+footer button.on{color:var(--accent)}
+body.retro footer{border-top-color:#e6efa6}
+#drill{padding-bottom:8px}
+
+/* juegos cortos */
+#mini{padding-bottom:10px;gap:8px}
+#m-area{flex:1 1 0;width:100%;min-height:0;container-type:size;justify-content:center;gap:10px}
+#m-area>svg{width:min(55cqw,100cqh);margin:0}
+#m-area>svg.m-dial{width:min(100cqw,100cqh,420px);margin:0}
+#m-area .m-grid{width:min(100cqw,420px,calc(100cqh * var(--cols,1) / var(--rows,1) - 8px))}
+#m-area .m-grid.keys{width:min(80cqw,280px);gap:6px}
+#m-area .m-grid.keys button{padding:2px;height:min(56px,calc((100cqh - 130px) / 4))}
+#m-area .m-grid.answers{width:min(100cqw,420px)}
+#m-area .m-light{width:min(100cqw,100cqh,420px)}
+#m-area .m-mines{width:min(100cqw,420px,calc(100cqh * var(--cols) / var(--rows) - 4px))}
+#m-area .m-track{padding:44px 10px}
+#m-tray{display:flex;flex-direction:column;align-items:center;gap:8px;min-height:64px;justify-content:flex-end}
+#m-tray>.wide{width:100%;padding:14px}
+#m-action{display:none}
+#mini.press #m-action{display:block;padding:26px!important;font-size:24px}
+#mini.press,#mini.press *{touch-action:none}
+#m-start:disabled{opacity:.6}

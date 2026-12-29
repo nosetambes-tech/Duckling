@@ -36,10 +36,27 @@
     say(message + (best && old !== undefined ? ' ¡Nuevo récord!' : ''), best ? 'feliz' : 'triste');
     info(recordText());
     $('m-start').textContent = 'Jugar otra vez';
-    $('m-start').style.display = '';
+    showStart();
+  }
+  // Vuelve a mostrar el botón; espera un momento para que no se pulse sin querer
+  function showStart() {
+    stopPresses();
+    const button = $('m-start');
+    button.style.display = '';
+    button.disabled = true;
+    setTimeout(() => button.disabled = false, 700);
+  }
+  // En los juegos de acertar el momento sirve el botón de abajo o cualquier parte de la pantalla
+  function presses(hit) {
+    $('mini').classList.add('press');
+    $('mini').onpointerdown = e => { if (!e.target.closest('header, #m-levels, #m-start')) hit(); };
+  }
+  function stopPresses() {
+    $('mini').classList.remove('press');
+    $('mini').onpointerdown = null;
   }
   function cells(count, columns, html = () => '') {
-    area().innerHTML = `<div class="m-grid" style="--cols:${columns}">${Array.from({ length: count }, (_, i) => `<button data-i="${i}">${html(i)}</button>`).join('')}</div>`;
+    area().innerHTML = `<div class="m-grid" style="--cols:${columns};--rows:${Math.ceil(count / columns)}">${Array.from({ length: count }, (_, i) => `<button data-i="${i}">${html(i)}</button>`).join('')}</div>`;
     return [...area().querySelectorAll('button')];
   }
   const tap = fn => area().onpointerdown = e => { const b = e.target.closest('button'); if (b) fn(+b.dataset.i, b); };
@@ -185,7 +202,7 @@
           say('¡Se fue el verde! Repite.', 'triste'); after(1100, round);
         }, by(0, 0, 600, 420));
       }, wait);
-      area().onpointerdown = () => {
+      presses(() => {
         if (!waiting) return;
         waiting = false;
         if (!green) { say('¡Muy pronto! Repite.', 'triste'); light.textContent = 'Muy pronto'; return after(1100, round); }
@@ -194,9 +211,8 @@
         light.textContent = ms + ' ms';
         if (times.length < 5) { say('¡Bien!', 'feliz'); return after(1100, round); }
         const mean = Math.round(times.reduce((a, b) => a + b) / 5);
-        area().onpointerdown = null;
         end(mean, `Tu promedio: ${mean} ms.`);
-      };
+      });
     }
     round();
   }
@@ -311,7 +327,8 @@
     say('Toca cuando la manecilla roja pase por la zona verde.');
     show(); place();
     requestAnimationFrame(spin);
-    area().onpointerdown = () => {
+    presses(() => {
+      if (!running) return;
       const off = Math.abs((angle - target + 540) % 360 - 180);
       if (off <= size / 2 + 2) {
         score++;
@@ -323,12 +340,12 @@
         lives--;
         say('¡Fallaste!', 'triste');
         if (!lives) {
-          running = false; area().onpointerdown = null; show();
+          running = false; show();
           return end(score, `Acertaste ${score} veces.`);
         }
       }
       show();
-    };
+    });
   }
 
   // La marca va y viene por la raya; hay que tocar cuando pase por el punto verde
@@ -356,7 +373,8 @@
     say('Toca cuando la marca roja pase por el punto verde.');
     show(); place();
     requestAnimationFrame(move);
-    area().onpointerdown = () => {
+    presses(() => {
+      if (!running) return;
       const off = Math.abs(pos - target);
       if (off <= size / 2 + .8) {
         score++;
@@ -367,12 +385,12 @@
         lives--;
         say('¡Fallaste!', 'triste');
         if (!lives) {
-          running = false; area().onpointerdown = null; show();
+          running = false; show();
           return end(score, `Acertaste ${score} veces.`);
         }
       }
       show();
-    };
+    });
   }
 
   // ---------- Buscaminas ----------
@@ -382,8 +400,10 @@
     const [cols, rows, total] = by([8, 8, 8], [9, 12, 18], [10, 13, 28], [12, 16, 42]);
     const size = cols * rows, mine = new Array(size).fill(false), shown = new Set(), flags = new Set();
     let began = 0, flagging = false, over = false, held = false, timer = 0;
-    area().innerHTML = `<div class="m-mines" style="--cols:${cols}">${Array.from({ length: size }, (_, i) => `<button data-i="${i}"></button>`).join('')}</div><button class="m-mode"></button>`;
-    const list = [...area().querySelectorAll('.m-mines button')], mode = area().querySelector('.m-mode');
+    area().innerHTML = `<div class="m-mines" style="--cols:${cols};--rows:${rows}">${Array.from({ length: size }, (_, i) => `<button data-i="${i}"></button>`).join('')}</div>`;
+    $('m-tray').insertAdjacentHTML('afterbegin', '<button class="m-mode"></button>');
+    const list = [...area().querySelectorAll('.m-mines button')], mode = $('m-tray').querySelector('.m-mode');
+    mode.onclick = () => { flagging = !flagging; paintMode(); };
     const around = i => {
       const x = i % cols, y = i / cols | 0, result = [];
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++)
@@ -408,6 +428,7 @@
     }
     function lose(hit) {
       over = true; token++;
+      mode.remove();
       list.forEach((b, i) => {
         if (mine[i] && !flags.has(i)) b.innerHTML = mineArt;
         if (!mine[i] && flags.has(i)) b.classList.add('wrong');
@@ -416,7 +437,7 @@
       say('¡Bum! Pisaste una mina.', 'triste');
       info(recordText());
       $('m-start').textContent = 'Jugar otra vez';
-      $('m-start').style.display = '';
+      showStart();
     }
     function open_(start) {
       const queue = [start];
@@ -431,6 +452,7 @@
       }
       if (shown.size < size - total) return;
       over = true;
+      mode.remove();
       list.forEach((b, i) => { if (mine[i]) b.innerHTML = flagArt; });
       const time = Math.round(performance.now() - began);
       end(time, `¡Ganaste en ${secs(time)}!`);
@@ -458,7 +480,6 @@
     area().oncontextmenu = e => e.preventDefault();
     area().onclick = e => {
       cancel();
-      if (e.target.closest('.m-mode')) { flagging = !flagging; return paintMode(); }
       const b = e.target.closest('.m-mines button');
       if (b && !held) press(+b.dataset.i);
       held = false;
@@ -510,6 +531,9 @@
   // Pantalla previa a jugar, con la dificultad elegida
   function ready() {
     token++;
+    stopPresses();
+    $('m-tray').querySelector('.m-mode')?.remove();
+    $('m-start').disabled = false;
     [...$('m-levels').children].forEach((b, i) => b.classList.toggle('on', i === level));
     area().onpointerdown = area().onpointerup = area().onpointercancel = area().onpointerleave = area().onclick = area().oncontextmenu = null;
     area().innerHTML = `<svg viewBox="0 0 100 100">${game.art}</svg>`;

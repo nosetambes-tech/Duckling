@@ -14,11 +14,11 @@
   <div id="comment"><span id="c-left"></span><span id="c-right"></span></div>
   <div id="line"></div>
   <div class="player"><div class="avatar" id="avatar"></div><div><b id="rival">Máximo</b> <span id="elo">3200</span><div id="msg"></div></div><time id="clock-top"></time></div>
-  <div id="boardwrap"><svg id="wood-board" viewBox="0 0 1000 1000"></svg><div id="board"></div><svg id="arrows" viewBox="0 0 800 800"></svg></div>
-  <div class="player mine"><div id="draw-tools"><button id="draw">✎ Flechas</button><button id="clear">Borrar</button><button id="flip">Girar</button></div><time id="clock-bottom"></time></div>
+  <div class="fit"><div id="boardwrap"><svg id="wood-board" viewBox="0 0 1000 1000"></svg><div id="board"></div><svg id="arrows" viewBox="0 0 800 800"></svg></div></div>
+  <div class="player mine"><time id="clock-bottom"></time></div>
   <div id="nav"><button id="prev" aria-label="Jugada anterior">‹</button><span id="current"></span><button id="next" aria-label="Jugada siguiente">›</button></div>
   <footer>
-    <button id="open-options"><i>☰</i>Opciones</button><button id="resign"><i id="resign-icon">⚑</i><span id="resign-text">Rendirse</span></button>
+    <button id="open-options"><i>☰</i>Opciones</button><button id="draw"><i>✎</i>Flechas</button><button id="clear"><i>⌫</i>Borrar</button><button id="flip"><i>⟲</i>Girar</button><button id="resign"><i id="resign-icon">⚑</i><span id="resign-text">Rendirse</span></button>
     <button id="hint"><i>✦</i>Pista</button>
   </footer>
 </main>
@@ -41,14 +41,14 @@
   <div id="g-bar"><div id="g-fill"></div><span id="g-eval"></span></div>
   <div id="g-comment"><span id="g-left"></span><span id="g-right"></span></div>
   <div class="player"><div class="avatar"></div><div><b id="g-rival"></b> <span id="g-elo"></span><div id="g-status"></div></div><time id="g-top"></time></div>
-  <svg id="g-board"></svg>
-  <div class="player mine"><div id="g-tools"><button id="g-draw">✎ Flechas</button><button id="g-clear">Borrar</button><button id="g-flip">Girar</button></div><time id="g-bottom"></time></div>
+  <div class="fit"><svg id="g-board"></svg></div>
+  <div class="player mine"><time id="g-bottom"></time></div>
   <div id="g-info"></div>
   <div id="g-buttons"></div>
   <p id="g-help"></p>
   <div id="g-nav"><button id="g-prev" aria-label="Jugada anterior">‹</button><span id="g-current"></span><button id="g-next" aria-label="Jugada siguiente">›</button></div>
   <footer>
-    <button id="g-options"><i>☰</i>Opciones</button><button id="g-resign"><i id="g-resign-icon">⚑</i><span id="g-resign-text">Rendirse</span></button>
+    <button id="g-options"><i>☰</i>Opciones</button><button id="g-draw"><i>✎</i>Flechas</button><button id="g-clear"><i>⌫</i>Borrar</button><button id="g-flip"><i>⟲</i>Girar</button><button id="g-resign"><i id="g-resign-icon">⚑</i><span id="g-resign-text">Rendirse</span></button>
     <button id="g-hint"><i>✦</i>Pista</button>
   </footer>
   <div id="cover"><h2 id="cover-text"></h2><button class="wide green" id="cover-ok">Estoy listo</button></div>
@@ -65,7 +65,7 @@
   <div id="t-dots"></div>
   <div id="t-number"></div>
   <div class="coach"><img class="duck" src="patos/pato.png" alt="Profe Pato"><div class="bubble"><p id="t-goal"></p><p id="t-msg"></p><p id="t-tip"></p><img id="t-mood" alt=""></div></div>
-  <div id="t-boardwrap"><svg id="t-wood" viewBox="0 0 1000 1000"></svg><div id="t-board"></div></div>
+  <div class="fit"><div id="t-boardwrap"><svg id="t-wood" viewBox="0 0 1000 1000"></svg><div id="t-board"></div></div></div>
   <div id="t-count"></div>
   <div id="t-buttons"><button id="t-hint">✦ Pista</button><button id="t-solve">Ver solución</button><button id="t-reset">Repetir</button><button id="t-next">Siguiente ›</button></div>
 </div>
@@ -76,7 +76,7 @@
   <div id="m-info"></div>
   <div class="coach"><img class="duck" src="patos/pato.png" alt="Profe Pato"><div class="bubble"><p id="m-say"></p><img id="m-mood" alt=""></div></div>
   <div id="m-area"></div>
-  <button class="wide green" id="m-start">Empezar</button>
+  <div id="m-tray"><button class="wide green" id="m-action">¡Presiona!</button><button class="wide green" id="m-start">Empezar</button></div>
 </div>
 
 <div class="screen" id="new-screen">
