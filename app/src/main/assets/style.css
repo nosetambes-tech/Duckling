@@ -286,3 +286,9 @@ body.retro #levels-list button,body.retro #t-buttons button{border:3px solid #e6
 .m-light{width:min(100%,56vh);aspect-ratio:1;border-radius:50%;border:5px solid var(--ink);background:#c0392b;color:#fff;font-size:34px;font-weight:800}
 .m-light.go{background:#2fbf4a}
 body.retro :is(.m-grid button,#m-word){border:3px solid #e6efa6;border-radius:6px}
+
+#m-levels{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#m-levels button{padding:8px 2px;font-weight:700;font-size:13px;border:3px solid var(--ink);border-radius:12px;background:#fff8e6;color:#2b2118}
+#m-levels button.on{background:#f7c031;box-shadow:2px 3px 0 var(--ink)}
+body.retro #m-levels button{border-color:#e6efa6;border-radius:6px}
+#m-area>svg.m-dial{width:min(100%,340px);margin-top:4px}

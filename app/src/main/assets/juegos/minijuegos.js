@@ -3,6 +3,12 @@
   const area = () => $('m-area');
   let game = null, token = 0;
   let records = read('records', {});
+  const LEVELS = ['Fácil', 'Medio', 'Difícil', 'Máximo'];
+  let level = read('nivel', 1);
+  // Elige el valor que corresponde a la dificultad actual
+  const by = (...values) => values[level];
+  // Los récords de «Medio» conservan la clave que ya tenían
+  const key = () => level === 1 ? game.id : game.id + ':' + level;
 
   const alive = mine => mine === token && $('mini').classList.contains('on');
   // Ejecuta algo después, salvo que ya se haya salido del juego o empezado otro
@@ -21,11 +27,11 @@
     other.parentNode.classList.toggle('with-mood', !!mood);
   }
   const info = text => $('m-info').textContent = text;
-  const recordText = () => records[game.id] === undefined ? 'Sin récord todavía' : 'Récord: ' + game.show(records[game.id]);
+  const recordText = () => records[key()] === undefined ? `Sin récord en ${LEVELS[level]}` : `Récord en ${LEVELS[level]}: ${game.show(records[key()])}`;
   // Termina la partida y guarda el récord (low: gana el número más bajo)
   function end(score, message) {
-    const old = records[game.id], best = old === undefined || (game.low ? score < old : score > old);
-    if (best && (game.low || score > 0)) { records[game.id] = score; write('records', records); }
+    const old = records[key()], best = old === undefined || (game.low ? score < old : score > old);
+    if (best && (game.low || score > 0)) { records[key()] = score; write('records', records); }
     token++;
     say(message + (best && old !== undefined ? ' ¡Nuevo récord!' : ''), best ? 'feliz' : 'triste');
     info(recordText());
@@ -40,10 +46,11 @@
 
   // ---------- Memoria ----------
   function pairs() {
-    const faces = ['K', 'Q', 'r', 'n'].map(piece).concat(['pato', 'feliz', 'triste'].map(n => `<img src="patos/${n}.png" alt="">`), piece('b'));
+    const duck = n => `<img src="patos/${n}.png" alt="">`;
+    const faces = [piece('K'), duck('pato'), piece('r'), duck('feliz'), piece('n'), duck('triste'), piece('Q'), piece('b'), piece('R'), piece('p'), piece('N'), piece('q')].slice(0, by(6, 8, 10, 12));
     const deck = shuffle([...faces.keys(), ...faces.keys()]);
     let open = [], found = 0, moves = 0;
-    const list = cells(16, 4, () => '');
+    const list = cells(deck.length, by(3, 4, 4, 4), () => '');
     info('Intentos: 0');
     say('Voltea dos cartas iguales.');
     tap((i, b) => {
@@ -58,7 +65,7 @@
         open = [];
         list[x].classList.add('good'); list[y].classList.add('good');
         if (++found === faces.length) end(moves, `¡Todas! En ${moves} intentos.`);
-      } else after(800, () => {
+      } else after(by(1100, 800, 600, 400), () => {
         for (const k of open) { list[k].innerHTML = ''; list[k].classList.remove('up'); }
         open = [];
       });
@@ -66,20 +73,21 @@
   }
 
   function sequence() {
-    const colors = ['#e5484d', '#3b82f6', '#2aa98a', '#f7c031'];
-    const list = cells(4, 2);
+    const colors = ['#e5484d', '#3b82f6', '#2aa98a', '#f7c031', '#8a6bd1', '#e8833a', '#d9668f', '#62a83c', '#8a8f99'];
+    const size = by(4, 4, 6, 9), step = by(700, 500, 390, 290);
+    const list = cells(size, size === 4 ? 2 : 3);
     list.forEach((b, i) => b.style.setProperty('--c', colors[i]));
     area().firstChild.classList.add('pads');
     const order = [];
     let pos = 0, turn = false;
-    const light = i => { list[i].classList.add('lit'); after(300, () => list[i].classList.remove('lit')); };
+    const light = i => { list[i].classList.add('lit'); after(step * .6, () => list[i].classList.remove('lit')); };
     function round() {
       turn = false; pos = 0;
-      order.push(Math.random() * 4 | 0);
+      do order.push(Math.random() * size | 0); while (order.length < by(1, 1, 2, 3));
       info('Ronda ' + order.length);
       say('Mira bien…');
-      order.forEach((i, k) => after(600 + k * 500, () => light(i)));
-      after(600 + order.length * 500, () => { turn = true; say('Ahora repite.'); });
+      order.forEach((i, k) => after(600 + k * step, () => light(i)));
+      after(600 + order.length * step, () => { turn = true; say('Ahora repite.'); });
     }
     tap(i => {
       if (!turn) return;
@@ -91,7 +99,8 @@
   }
 
   function digits() {
-    let length = 3;
+    const first = by(3, 4, 5, 6);
+    let length = first;
     function round() {
       const number = Array.from({ length }, (_, i) => Math.random() * (i ? 10 : 9) + (i ? 0 : 1) | 0).join('');
       let typed = '';
@@ -99,7 +108,7 @@
       say('Memoriza el número.');
       area().onpointerdown = null;
       area().innerHTML = `<div class="m-big">${number}</div>`;
-      after(800 + length * 550, () => {
+      after(by(1200, 800, 600, 400) + length * by(700, 550, 400, 300), () => {
         say('Escríbelo.');
         area().innerHTML = '<div class="m-big" id="m-typed">&nbsp;</div>';
         const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', '✓'];
@@ -107,7 +116,7 @@
         tap(i => {
           if (keys[i] === '✓') {
             area().onpointerdown = null;
-            if (typed !== number) return end(length - 1 > 2 ? length - 1 : 0, `Era ${number}.`);
+            if (typed !== number) return end(length > first ? length - 1 : 0, `Era ${number}.`);
             say('¡Correcto!', 'feliz'); length++; return after(900, round);
           }
           typed = keys[i] === '⌫' ? typed.slice(0, -1) : (typed + keys[i]).slice(0, length);
@@ -119,27 +128,27 @@
   }
 
   function squares() {
-    let level = 1, lives = 3;
+    let stage = 1, lives = by(5, 3, 3, 1);
     function round() {
-      const count = level + 2, side = level < 4 ? 4 : level < 8 ? 5 : 6;
+      const count = stage + by(1, 2, 4, 6), side = count < 6 ? 4 : count < 10 ? 5 : 6;
       const list = cells(side * side, side), lit = new Set(shuffle([...list.keys()]).slice(0, count));
       let ready = false, hits = 0;
-      info(`Nivel ${level} · Vidas: ${'♥'.repeat(lives)}`);
+      info(`Nivel ${stage} · Vidas: ${'♥'.repeat(lives)}`);
       say('Recuerda las casillas encendidas.');
       after(400, () => lit.forEach(i => list[i].classList.add('lit')));
-      after(1200 + count * 150, () => { lit.forEach(i => list[i].classList.remove('lit')); ready = true; say(`Toca las ${count} casillas.`); });
+      after(by(1800, 1200, 900, 700) + count * 150, () => { lit.forEach(i => list[i].classList.remove('lit')); ready = true; say(`Toca las ${count} casillas.`); });
       tap((i, b) => {
         if (!ready || b.classList.contains('good') || b.classList.contains('bad')) return;
         if (lit.has(i)) {
           b.classList.add('good');
-          if (++hits === count) { ready = false; say('¡Muy bien!', 'feliz'); level++; after(900, round); }
+          if (++hits === count) { ready = false; say('¡Muy bien!', 'feliz'); stage++; after(900, round); }
           return;
         }
         b.classList.add('bad');
         ready = false;
         lives--;
         lit.forEach(k => list[k].classList.add('lit'));
-        if (!lives) return end(level - 1, `Llegaste al nivel ${level}.`);
+        if (!lives) return end(stage - 1, `Llegaste al nivel ${stage}.`);
         say('Esa no era.', 'triste');
         after(1400, round);
       });
@@ -149,18 +158,33 @@
 
   // ---------- Reflejos ----------
   function reaction() {
-    const times = [];
+    const times = [], decoys = by(0, 0, 1, 3);
     function round() {
       let green = 0, waiting = true;
       const mine = ++token;
+      const still = () => alive(mine) && waiting;
       area().innerHTML = '<button class="m-light">Espera…</button>';
       const light = area().firstChild;
       info(`Intento ${times.length + 1} de 5`);
-      say('Toca apenas se ponga verde.');
+      say(decoys ? 'Toca solo con el VERDE. Los otros colores son trampa.' : 'Toca apenas se ponga verde.');
+      let wait = by(900, 1200, 900, 700) + Math.random() * by(1500, 2800, 2000, 1500);
+      // Colores trampa antes del verde
+      for (let i = 0; i < decoys; i++) {
+        const at = wait, trap = ['#3b82f6', '#f7c031', '#8a6bd1'][Math.random() * 3 | 0];
+        setTimeout(() => { if (still()) { light.style.background = trap; light.textContent = 'No'; } }, at);
+        setTimeout(() => { if (still()) { light.style.background = ''; light.textContent = 'Espera…'; } }, at + 450);
+        wait += 900 + Math.random() * 900;
+      }
       setTimeout(() => {
-        if (!alive(mine) || !waiting) return;
-        green = performance.now(); light.classList.add('go'); light.textContent = '¡YA!';
-      }, 1200 + Math.random() * 2800);
+        if (!still()) return;
+        green = performance.now(); light.style.background = ''; light.classList.add('go'); light.textContent = '¡YA!';
+        // En las dificultades altas el verde dura poco
+        if (level > 1) setTimeout(() => {
+          if (!still()) return;
+          waiting = false; light.textContent = 'Muy lento';
+          say('¡Se fue el verde! Repite.', 'triste'); after(1100, round);
+        }, by(0, 0, 600, 420));
+      }, wait);
       area().onpointerdown = () => {
         if (!waiting) return;
         waiting = false;
@@ -189,15 +213,16 @@
   }
 
   function whack() {
-    const list = cells(9, 3);
+    const size = by(9, 9, 16, 16);
+    const list = cells(size, Math.sqrt(size));
     let score = 0, current = -1, bad = false, left = 30;
     const show = () => info(`Tiempo: ${left} · Puntos: ${score}`);
     function pop() {
       if (current >= 0) list[current].innerHTML = '';
-      let next; do next = Math.random() * 9 | 0; while (next === current);
-      current = next; bad = Math.random() < .25;
+      let next; do next = Math.random() * size | 0; while (next === current);
+      current = next; bad = Math.random() < by(.15, .25, .35, .45);
       list[current].innerHTML = `<img src="patos/${bad ? 'triste' : 'pato'}.png" alt="">`;
-      after(Math.max(520, 950 - score * 15), pop);
+      after(Math.max(by(850, 520, 430, 340), by(1350, 950, 750, 600) - score * 15), pop);
     }
     say('Toca al pato. ¡Al triste no!');
     tap(i => {
@@ -212,16 +237,17 @@
   }
 
   function inOrder() {
-    const numbers = shuffle(Array.from({ length: 25 }, (_, i) => i + 1));
-    cells(25, 5, i => numbers[i]);
+    const total = by(16, 25, 36, 49);
+    const numbers = shuffle(Array.from({ length: total }, (_, i) => i + 1));
+    cells(total, Math.sqrt(total), i => numbers[i]);
     const began = performance.now();
     let next = 1;
-    say('Toca los números del 1 al 25, en orden.');
+    say(`Toca los números del 1 al ${total}, en orden.`);
     (function tick() { info(`Busca el ${next} · ${secs(performance.now() - began)}`); after(100, tick); })();
     tap((i, b) => {
       if (numbers[i] !== next) return;
       b.classList.add('good');
-      if (next++ < 25) return;
+      if (next++ < total) return;
       area().onpointerdown = null;
       const time = Math.round(performance.now() - began);
       end(time, `¡Listo en ${secs(time)}!`);
@@ -229,18 +255,26 @@
   }
 
   function stroop() {
-    const colors = [['ROJO', '#e5484d'], ['AZUL', '#3b82f6'], ['VERDE', '#35a852'], ['AMARILLO', '#f7c031']];
-    let score = 0, left = 30, ink = 0;
+    const colors = [['ROJO', '#e5484d'], ['AZUL', '#3b82f6'], ['VERDE', '#35a852'], ['AMARILLO', '#f7c031'], ['MORADO', '#8a4bd1'], ['NARANJA', '#f07b16']].slice(0, by(4, 4, 5, 6));
+    const size = colors.length, limit = by(0, 0, 2500, 1600);
+    let word = 0;
+    let score = 0, left = 30, ink = 0, turn = 0;
     area().innerHTML = '<div class="m-big" id="m-word"></div><div class="m-grid answers" style="--cols:2">' +
       colors.map(([name], i) => `<button data-i="${i}">${name}</button>`).join('') + '</div>';
     const show = () => info(`Tiempo: ${left} · Puntos: ${score}`);
     function next() {
-      ink = Math.random() * 4 | 0;
-      const word = Math.random() < .25 ? ink : (ink + 1 + (Math.random() * 3 | 0)) % 4;
+      ink = Math.random() * size | 0;
+      word = Math.random() < by(.5, .25, .15, .1) ? ink : (ink + 1 + (Math.random() * (size - 1) | 0)) % size;
+      const mine = ++turn;
+      if (limit) after(limit, () => {
+        if (mine !== turn || !area().onpointerdown) return;
+        score = Math.max(0, score - 1);
+        say('¡Muy lento!', 'triste'); show(); next();
+      });
       $('m-word').textContent = colors[word][0];
       $('m-word').style.color = colors[ink][1];
     }
-    say('Responde el COLOR de las letras, no lo que dice.');
+    say('Responde el COLOR de las letras, no lo que dice.' + (limit ? ' ¡Rápido!' : ''));
     tap(i => {
       score = Math.max(0, score + (i === ink ? 1 : -1));
       say(i === ink ? '¡Bien!' : 'Mira el color de las letras.', i === ink ? 'feliz' : 'triste');
@@ -250,10 +284,61 @@
     next();
   }
 
+  function dial() {
+    const size = by(60, 42, 28, 18), base = by(100, 150, 210, 280);
+    let lives = by(5, 3, 3, 2), score = 0, angle = 0, speed = base, way = 1, target = 0, last = performance.now(), running = true;
+    const at = (deg, r) => [150 + r * Math.sin(deg * Math.PI / 180), 150 - r * Math.cos(deg * Math.PI / 180)];
+    const marks = Array.from({ length: 12 }, (_, i) => {
+      const [x, y] = at(i * 30, 100);
+      return `<text x="${x}" y="${y + 7}" text-anchor="middle" font-size="20" font-weight="800" fill="#2b2118">${i || 12}</text>`;
+    }).join('');
+    area().innerHTML = `<svg class="m-dial" viewBox="0 0 300 300">
+      <circle cx="150" cy="150" r="144" fill="#fff8e6" stroke="#2b2118" stroke-width="8"/>
+      <path id="m-zone" fill="none" stroke="#35a852" stroke-width="22"/>${marks}
+      <line id="m-hand" x1="150" y1="166" x2="150" y2="20" stroke="#e5484d" stroke-width="8" stroke-linecap="round"/>
+      <circle cx="150" cy="150" r="13" fill="#f7c031" stroke="#2b2118" stroke-width="5"/></svg>`;
+    const show = () => info(`Aciertos: ${score} · Vidas: ${'♥'.repeat(lives)}`);
+    function place() {
+      // La nueva zona queda por delante de la manecilla, para dar tiempo
+      target = (angle + way * (110 + Math.random() * 200) + 720) % 360;
+      const [x1, y1] = at(target - size / 2, 129), [x2, y2] = at(target + size / 2, 129);
+      $('m-zone').setAttribute('d', `M${x1} ${y1}A129 129 0 0 1 ${x2} ${y2}`);
+    }
+    const mine = token;
+    function spin(now) {
+      if (!alive(mine) || !running) return;
+      angle = (angle + way * speed * Math.min(now - last, 50) / 1000 + 360) % 360;
+      last = now;
+      $('m-hand').setAttribute('transform', `rotate(${angle} 150 150)`);
+      requestAnimationFrame(spin);
+    }
+    say('Toca cuando la manecilla roja pase por la zona verde.');
+    show(); place();
+    requestAnimationFrame(spin);
+    area().onpointerdown = () => {
+      const off = Math.abs((angle - target + 540) % 360 - 180);
+      if (off <= size / 2 + 2) {
+        score++;
+        say(off <= size / 6 ? '¡Perfecto!' : '¡Bien!', 'feliz');
+        speed = Math.min(base * 1.8, base + score * base * .04);
+        if (level > 1) way = -way;
+        place();
+      } else {
+        lives--;
+        say('¡Fallaste!', 'triste');
+        if (!lives) {
+          running = false; area().onpointerdown = null; show();
+          return end(score, `Acertaste ${score} veces.`);
+        }
+      }
+      show();
+    };
+  }
+
   const card = (x, y, fill) => rect(x, y, 36, 46, fill, 'rx="7" stroke="var(--ink)" stroke-width="3"');
   const MINIS = [
     { id: 'parejas', group: 'memoria', name: 'Parejas', a: '#d9668f', b: '#8a2f55', run: pairs, low: true, show: v => v + ' intentos',
-      help: 'Encuentra las 8 parejas en los menos intentos posibles.', art: card(10, 20, 'url(#white)') + card(54, 34, 'url(#gold)') },
+      help: 'Encuentra todas las parejas en los menos intentos posibles.', art: card(10, 20, 'url(#white)') + card(54, 34, 'url(#gold)') },
     { id: 'secuencia', group: 'memoria', name: 'Secuencia', a: '#4f8fd0', b: '#23508a', run: sequence, show: v => v + ' seguidos',
       help: 'Repite las luces en el mismo orden. Cada ronda hay una más.',
       art: [[30, 30, '#e5484d'], [70, 30, '#3b82f6'], [30, 70, '#2aa98a'], [70, 70, '#f7c031']].map(([x, y, c]) => circle(x, y, 18, c, 'stroke="var(--ink)" stroke-width="3"')).join('') },
@@ -264,9 +349,12 @@
       art: Array.from({ length: 9 }, (_, i) => rect(14 + i % 3 * 26, 14 + (i / 3 | 0) * 26, 22, 22, [0, 4, 5].includes(i) ? 'url(#gold)' : 'url(#white)', 'rx="5" stroke="var(--ink)" stroke-width="3"')).join('') },
     { id: 'reaccion', group: 'reflejos', name: 'Reacción', a: '#62a83c', b: '#2f6318', run: reaction, low: true, show: v => v + ' ms',
       help: 'Espera el verde y toca lo más rápido que puedas.', art: '<path d="M56 6L22 56h22l-6 38 40-54H54z" fill="url(#gold)" stroke="var(--ink)" stroke-width="4" stroke-linejoin="round"/>' },
+    { id: 'reloj', group: 'reflejos', name: 'El reloj', a: '#5b6fc4', b: '#27346e', run: dial, show: v => v + ' aciertos',
+      help: 'La manecilla da vueltas: toca cuando esté en la zona verde.',
+      art: circle(50, 50, 43, '#fff8e6', 'stroke="var(--ink)" stroke-width="5"') + '<path d="M62 14A38 38 0 0 1 84 34" fill="none" stroke="#35a852" stroke-width="10"/><path d="M50 50V20M50 50L72 30" stroke="#e5484d" stroke-width="6" stroke-linecap="round"/>' + circle(50, 50, 6, 'url(#gold)', 'stroke="var(--ink)" stroke-width="3"') },
     { id: 'atrapa', group: 'reflejos', name: 'Atrapa al pato', a: '#8a6bd1', b: '#48308a', run: whack, show: v => v + ' puntos',
       help: 'Tienes 30 segundos para atrapar patos. No toques al triste.', art: '<image href="patos/pato.png" x="12" y="4" width="76" height="94"/>' },
-    { id: 'orden', group: 'reflejos', name: 'Del 1 al 25', a: '#d5703c', b: '#8a3a12', run: inOrder, low: true, show: secs,
+    { id: 'orden', group: 'reflejos', name: 'En orden', a: '#d5703c', b: '#8a3a12', run: inOrder, low: true, show: secs,
       help: 'Encuentra y toca los números en orden lo más rápido posible.',
       art: [[14, 14, 1], [54, 14, 2], [14, 54, 3], [54, 54, 4]].map(([x, y, n]) => rect(x, y, 32, 32, 'url(#white)', 'rx="6" stroke="var(--ink)" stroke-width="3"') + text(x + 16, y + 24, n, 22, 'var(--ink)')).join('') },
     { id: 'colores', group: 'reflejos', name: 'Colores locos', a: '#d04f4a', b: '#7d201d', run: stroop, show: v => v + ' puntos',
@@ -279,6 +367,12 @@
     token++;
     open('mini');
     $('m-title').textContent = game.name;
+    ready();
+  }
+  // Pantalla previa a jugar, con la dificultad elegida
+  function ready() {
+    token++;
+    [...$('m-levels').children].forEach((b, i) => b.classList.toggle('on', i === level));
     area().onpointerdown = null;
     area().innerHTML = `<svg viewBox="0 0 100 100">${game.art}</svg>`;
     say(game.help);
@@ -286,6 +380,11 @@
     $('m-start').textContent = 'Empezar';
     $('m-start').style.display = '';
   }
+  $('m-levels').innerHTML = LEVELS.map((name, i) => `<button data-n="${i}">${name}</button>`).join('');
+  $('m-levels').onclick = e => {
+    const b = e.target.closest('[data-n]');
+    if (b) { level = +b.dataset.n; write('nivel', level); ready(); }
+  };
   $('m-start').onclick = () => {
     token++;
     $('m-start').style.display = 'none';
